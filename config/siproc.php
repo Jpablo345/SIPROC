@@ -22,4 +22,10 @@ return [
      */
     'foto_login' => env('SIPROC_FOTO_LOGIN', 'img/login-campus.jpg'),
 
+    /*
+     * Correo de soporte que se muestra en las pantallas de acceso ("¿Problemas para entrar? Escribe a…").
+     * Vacío: la línea no aparece.
+     */
+    'correo_soporte' => env('SIPROC_CORREO_SOPORTE'),
+
 ];

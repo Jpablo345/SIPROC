@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 use Spatie\OneTimePasswords\Enums\ConsumeOneTimePasswordResult;
 
@@ -18,7 +19,7 @@ use Spatie\OneTimePasswords\Enums\ConsumeOneTimePasswordResult;
  * Paso 1: el correo. Paso 2: el código y la nueva contraseña, en el mismo navegador.
  * No se dice si el correo existe: el mensaje es el mismo en ambos casos.
  */
-new #[Layout('layouts.guest')] class extends Component
+new #[Layout('layouts.guest')] #[Title('Restablecer contraseña')] class extends Component
 {
     public const MINUTOS = 10;
 
@@ -48,6 +49,7 @@ new #[Layout('layouts.guest')] class extends Component
         $this->paso = 'codigo';
         $this->reset('codigo', 'password', 'password_confirmation', 'aviso');
         $this->resetValidation();
+        $this->dispatch('codigo-enviado');
     }
 
     public function reenviar(): void
@@ -56,6 +58,7 @@ new #[Layout('layouts.guest')] class extends Component
             $this->codigo = '';
             $this->resetValidation();
             $this->aviso = 'Te enviamos un código nuevo.';
+            $this->dispatch('codigo-enviado');
         }
     }
 
@@ -65,8 +68,12 @@ new #[Layout('layouts.guest')] class extends Component
 
         $this->validate([
             'codigo' => ['required', 'digits:'.$longitud],
-            'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
+            'password' => ['required', 'string', Rules\Password::defaults()],
+            // En su propio campo, para que el error aparezca debajo de la confirmación.
+            'password_confirmation' => ['required', 'same:password'],
         ], [
+            'password_confirmation.required' => 'Repite la nueva contraseña.',
+            'password_confirmation.same' => 'Las contraseñas no coinciden.',
             'codigo.required' => 'Escribe el código que te enviamos.',
             'codigo.digits' => "El código tiene $longitud dígitos.",
         ]);
@@ -159,17 +166,18 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <h2 class="font-display text-2xl font-bold">Restablecer contraseña</h2>
-
     @if ($paso === 'correo')
-        <p class="mt-1 text-sm text-gray-500">Escribe tu correo institucional y te enviaremos un código para crear una nueva contraseña.</p>
+        <p class="text-sm font-semibold text-gray-600">Paso 1 de 2</p>
+        <h1 class="font-display text-2xl font-bold">Restablecer contraseña</h1>
+        <p class="mt-1 text-sm text-gray-600">Escribe tu correo institucional y te enviaremos un código para crear una nueva contraseña.</p>
 
-        <form wire:submit="enviarCodigo" class="mt-6 space-y-4">
+        <form wire:submit="enviarCodigo" class="mt-6 space-y-4" novalidate>
             <div>
-                <x-input-label for="email" :value="__('Correo institucional')" class="font-semibold text-gray-700" />
+                <x-input-label for="email" value="Correo institucional" class="font-semibold text-gray-700" />
                 <x-text-input wire:model="email" id="email" class="mt-1 block w-full" type="email" name="email"
-                    placeholder="nombre@ufpso.edu.co" required autofocus autocomplete="username" />
-                <x-input-error :messages="$errors->get('email')" class="mt-2" />
+                    placeholder="nombre@ufpso.edu.co" required autofocus autocomplete="username"
+                    :invalid="$errors->has('email')" describedby="email-error" />
+                <x-input-error id="email-error" :messages="$errors->get('email')" class="mt-2" />
             </div>
 
             <button type="submit" class="btn btn-primary w-full py-3 text-base" wire:loading.attr="disabled" wire:target="enviarCodigo">
@@ -178,42 +186,49 @@ new #[Layout('layouts.guest')] class extends Component
             </button>
 
             <p class="pt-2 text-center text-sm">
-                <a href="{{ route('login') }}" wire:navigate class="font-semibold text-siproc-red-dark hover:underline">Volver a iniciar sesión</a>
+                <a href="{{ route('login') }}" wire:navigate class="font-semibold text-siproc-red-dark underline-offset-4 hover:underline">Volver a iniciar sesión</a>
             </p>
         </form>
     @else
-        <p class="mt-1 text-sm text-gray-500">
+        <p class="text-sm font-semibold text-gray-600">Paso 2 de 2</p>
+        <h1 class="font-display text-2xl font-bold">Restablecer contraseña</h1>
+        <p class="mt-1 text-sm text-gray-600">
             Si <b class="text-gray-900">{{ $email }}</b> tiene cuenta en SIPROC, le llegó un código de 6 dígitos.
             Vence en {{ $this::MINUTOS }} minutos. Revisa también la carpeta de spam.
         </p>
 
         @if ($aviso)
-            <div class="mt-4 rounded-lg border border-green-200 bg-green-50 p-3" role="status">
-                <p class="text-center text-sm text-green-700">{{ $aviso }}</p>
-            </div>
+            <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800" role="status">{{ $aviso }}</div>
         @endif
 
-        <form wire:submit="restablecer" class="mt-6 space-y-4">
+        <form wire:submit="restablecer" class="mt-6 space-y-4" novalidate
+            x-data="{ espera: 60 }" x-init="setInterval(() => { if (espera > 0) espera-- }, 1000)"
+            x-on:codigo-enviado.window="espera = 60">
             <div>
-                <x-input-label for="codigo" :value="__('Código')" class="font-semibold text-gray-700" />
-                <x-text-input wire:model="codigo" id="codigo" class="mt-1 block w-full text-center text-2xl tracking-[0.5em]"
+                <x-input-label for="codigo" value="Código que te enviamos por correo" class="font-semibold text-gray-700" />
+                {{-- pl-[0.5em] compensa el espacio que deja el tracking después del último dígito --}}
+                <x-text-input wire:model="codigo" id="codigo" class="mt-1 block w-full pl-[0.5em] text-center text-2xl tracking-[0.5em]"
                     type="text" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-                    x-on:input="$el.value = $el.value.replace(/\D/g, '')" required autofocus />
-                <x-input-error :messages="$errors->get('codigo')" class="mt-2" />
+                    x-on:input="$el.value = $el.value.replace(/\D/g, '')" x-init="$nextTick(() => $el.focus())" required
+                    :invalid="$errors->has('codigo')" describedby="codigo-error" />
+                <x-input-error id="codigo-error" :messages="$errors->get('codigo')" class="mt-2" />
             </div>
 
             <div>
-                <x-input-label for="password" :value="__('Nueva contraseña')" class="font-semibold text-gray-700" />
-                <x-text-input wire:model="password" id="password" class="mt-1 block w-full" type="password"
-                    name="password" required autocomplete="new-password" />
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
+                <x-input-label for="password" value="Nueva contraseña" class="font-semibold text-gray-700" />
+                <x-password-input wire:model="password" id="password" class="mt-1" name="password"
+                    required autocomplete="new-password"
+                    :invalid="$errors->has('password')" describedby="password-help password-error" />
+                <p id="password-help" class="mt-1 text-xs text-gray-600">Mínimo 8 caracteres.</p>
+                <x-input-error id="password-error" :messages="$errors->get('password')" class="mt-2" />
             </div>
 
             <div>
-                <x-input-label for="password_confirmation" :value="__('Confirmar nueva contraseña')" class="font-semibold text-gray-700" />
-                <x-text-input wire:model="password_confirmation" id="password_confirmation" class="mt-1 block w-full"
-                    type="password" name="password_confirmation" required autocomplete="new-password" />
-                <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+                <x-input-label for="password_confirmation" value="Confirmar nueva contraseña" class="font-semibold text-gray-700" />
+                <x-password-input wire:model="password_confirmation" id="password_confirmation" class="mt-1" name="password_confirmation"
+                    required autocomplete="new-password"
+                    :invalid="$errors->has('password_confirmation')" describedby="password_confirmation-error" />
+                <x-input-error id="password_confirmation-error" :messages="$errors->get('password_confirmation')" class="mt-2" />
             </div>
 
             <button type="submit" class="btn btn-primary w-full py-3 text-base" wire:loading.attr="disabled" wire:target="restablecer">
@@ -221,14 +236,20 @@ new #[Layout('layouts.guest')] class extends Component
                 Cambiar contraseña
             </button>
 
-            <div class="flex items-center justify-between pt-2">
-                <button type="button" wire:click="reenviar" class="text-sm font-semibold text-siproc-red-dark hover:underline">
-                    Reenviar código
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <button type="button" wire:click="reenviar" x-bind:disabled="espera > 0"
+                    class="min-h-11 text-sm font-semibold text-siproc-red-dark underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:text-gray-500 disabled:no-underline">
+                    <span x-show="espera === 0">Reenviar código</span>
+                    <span x-show="espera > 0" x-cloak>Reenviar código en <span x-text="espera"></span> s</span>
                 </button>
-                <button type="button" wire:click="cambiarCorreo" class="text-sm font-semibold text-gray-500 hover:text-gray-700">
+                <button type="button" wire:click="cambiarCorreo" class="min-h-11 text-sm font-semibold text-gray-600 hover:text-gray-900">
                     Cambiar correo
                 </button>
             </div>
+
+            <p class="text-center text-sm">
+                <a href="{{ route('login') }}" wire:navigate class="font-semibold text-siproc-red-dark underline-offset-4 hover:underline">Volver a iniciar sesión</a>
+            </p>
         </form>
     @endif
 </div>

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -19,14 +18,6 @@ Route::middleware('guest')->group(function () {
         ->name('password.reset');
 });
 
-Route::middleware('auth')->group(function () {
-    Volt::route('verify-email', 'pages.auth.verify-email')
-        ->name('verification.notice');
-
-    Route::get('verify-email/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
-
-    Volt::route('confirm-password', 'pages.auth.confirm-password')
-        ->name('password.confirm');
-});
+// Sin pantallas de verificación por enlace ni de confirmar contraseña: el correo se verifica con un
+// código durante el registro, y el modelo User no implementa MustVerifyEmail, así que el middleware
+// 'verified' de routes/web.php nunca redirige a una pantalla de verificación.

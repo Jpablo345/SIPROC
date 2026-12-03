@@ -87,6 +87,12 @@
 			dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-500;
 	}
 
+	/* Campo con error: se distingue del foco (borde rojo) por el fondo rojizo y el borde más oscuro */
+	.field-error {
+		@apply border-red-700 bg-red-50/70 focus:border-red-700 focus:ring-red-700/25
+			dark:border-red-400 dark:bg-red-500/10;
+	}
+
 	.field-check {
 		@apply rounded border-gray-300 text-siproc-red focus:ring-siproc-red dark:border-gray-600 dark:bg-gray-800;
 	}
@@ -157,6 +163,17 @@
 	/* Bloque gris animado que ocupa el lugar del contenido mientras carga */
 	.skeleton {
 		@apply animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800;
+	}
+
+	/* Artículos en revistas sin categoría: rayado, para no confundirlo con Q4 (gris liso). */
+	.cuartil-sin {
+		background-color: #f3f4f6;
+		background-image: repeating-linear-gradient(135deg, #6b7280 0 2px, transparent 2px 6px);
+	}
+
+	.dark .cuartil-sin {
+		background-color: #1f2937;
+		background-image: repeating-linear-gradient(135deg, #9ca3af 0 2px, transparent 2px 6px);
 	}
 }
 

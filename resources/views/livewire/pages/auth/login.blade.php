@@ -3,9 +3,10 @@
 use App\Livewire\Forms\LoginForm;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
-new #[Layout('layouts.guest')] class extends Component {
+new #[Layout('layouts.guest')] #[Title('Iniciar sesión')] class extends Component {
     public LoginForm $form;
 
     public function login(): void
@@ -17,49 +18,54 @@ new #[Layout('layouts.guest')] class extends Component {
     }
 }; ?>
 <div>
-    <h2 class="font-display text-2xl font-bold">Iniciar sesión</h2>
-    <p class="mt-1 text-sm text-gray-500">Usa tu correo institucional, tu código y tu contraseña.</p>
+    <h1 class="font-display text-2xl font-bold">Iniciar sesión</h1>
+    <p class="mt-1 text-sm text-gray-600">Usa tu correo institucional, tu código y tu contraseña.</p>
 
-    <x-auth-session-status class="mt-4 text-center" :status="session('status')" />
+    <x-auth-session-status class="mt-4" :status="session('status')" />
 
-    @if ($errors->has('email') && !$errors->has('form.email'))
-        <div class="mt-4 rounded-lg border border-siproc-red/20 bg-siproc-rose p-3">
-            <p class="text-center text-sm text-siproc-red-dark">{{ $errors->first('email') }}</p>
+    {{-- Errores de todo el formulario: datos que no coinciden, demasiados intentos o la entrada con Google --}}
+    @if ($errors->has('form.acceso') || $errors->has('email'))
+        <div role="alert" wire:loading.remove wire:target="login" class="mt-4 rounded-lg border border-siproc-red/20 bg-siproc-rose p-3 text-sm text-siproc-red-dark">
+            {{ $errors->first('form.acceso') ?: $errors->first('email') }}
+            @if (session('sin_cuenta'))
+                <a href="{{ route('register') }}" wire:navigate class="mt-1 block font-semibold underline underline-offset-4">¿Aún no tienes cuenta? Regístrate</a>
+            @endif
         </div>
     @endif
 
-    <form wire:submit="login" class="mt-6 space-y-4">
+    <form wire:submit="login" class="mt-6 space-y-4" novalidate>
         <div>
-            <x-input-label for="email" :value="__('Correo institucional')" class="font-semibold text-gray-700" />
+            <x-input-label for="email" value="Correo institucional" class="font-semibold text-gray-700" />
             <x-text-input wire:model="form.email" id="email" class="mt-1 block w-full" type="email" name="email"
-                placeholder="nombre@ufpso.edu.co" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
+                placeholder="nombre@ufpso.edu.co" required autofocus autocomplete="username"
+                :invalid="$errors->has('form.email')" describedby="email-error" />
+            <x-input-error id="email-error" :messages="$errors->get('form.email')" class="mt-2" />
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
-            <div>
-                <x-input-label for="code" :value="__('Código')" class="font-semibold text-gray-700" />
-                <x-text-input wire:model="form.code" id="code" class="mt-1 block w-full" type="text" name="code"
-                    inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="5 o 7 dígitos"
-                    x-on:input="$el.value = $el.value.replace(/\D/g, '')" required />
-                <x-input-error :messages="$errors->get('form.code')" class="mt-2" />
-            </div>
-
-            <div>
-                <x-input-label for="password" :value="__('Contraseña')" class="font-semibold text-gray-700" />
-                <x-text-input wire:model="form.password" id="password" class="mt-1 block w-full" type="password"
-                    name="password" required autocomplete="current-password" />
-                <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
-            </div>
+        <div>
+            <x-input-label for="code" value="Código estudiantil o docente" class="font-semibold text-gray-700" />
+            <x-text-input wire:model="form.code" id="code" class="mt-1 block w-full" type="text" name="code"
+                inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"
+                x-on:input="$el.value = $el.value.replace(/\D/g, '')" required
+                :invalid="$errors->has('form.code')" describedby="code-error" />
+            <x-input-error id="code-error" :messages="$errors->get('form.code')" class="mt-2" />
         </div>
 
-        <div class="flex items-center justify-between">
-            <label class="inline-flex items-center">
+        <div>
+            <x-input-label for="password" value="Contraseña" class="font-semibold text-gray-700" />
+            <x-password-input wire:model="form.password" id="password" class="mt-1" name="password"
+                required autocomplete="current-password"
+                :invalid="$errors->has('form.password')" describedby="password-error" />
+            <x-input-error id="password-error" :messages="$errors->get('form.password')" class="mt-2" />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex min-h-11 items-center">
                 <input wire:model="form.remember" type="checkbox" class="field-check">
-                <span class="ms-2 text-sm text-gray-600">Recordarme</span>
+                <span class="ms-2 text-sm text-gray-700">Recordarme</span>
             </label>
             @if (Route::has('password.request'))
-                <a class="text-sm font-semibold text-siproc-red-dark hover:underline" href="{{ route('password.request') }}" wire:navigate>
+                <a class="inline-flex min-h-11 items-center text-sm font-semibold text-siproc-red-dark underline-offset-4 hover:underline" href="{{ route('password.request') }}" wire:navigate>
                     ¿Olvidaste tu contraseña?
                 </a>
             @endif
@@ -67,10 +73,10 @@ new #[Layout('layouts.guest')] class extends Component {
 
         <button type="submit" class="btn btn-primary w-full py-3 text-base" wire:loading.attr="disabled" wire:target="login">
             <x-spinner wire:loading wire:target="login" />
-            {{ __('Entrar') }}
+            Entrar
         </button>
 
-        <div class="flex items-center gap-3 text-xs text-gray-400">
+        <div class="flex items-center gap-3 text-xs text-gray-600" aria-hidden="true">
             <span class="h-px flex-1 bg-gray-200"></span>o<span class="h-px flex-1 bg-gray-200"></span>
         </div>
 
@@ -84,9 +90,9 @@ new #[Layout('layouts.guest')] class extends Component {
             Continuar con Google
         </a>
 
-        <p class="pt-2 text-center text-sm text-gray-500">
+        <p class="pt-2 text-center text-sm text-gray-600">
             ¿No tienes cuenta?
-            <a href="{{ route('register') }}" wire:navigate class="font-semibold text-siproc-red-dark hover:underline">Regístrate</a>
+            <a href="{{ route('register') }}" wire:navigate class="font-semibold text-siproc-red-dark underline-offset-4 hover:underline">Regístrate</a>
         </p>
     </form>
 </div>

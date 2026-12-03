@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use Livewire\Volt\Component;
 
 new class extends Component
@@ -36,23 +35,6 @@ new class extends Component
         $this->dispatch('profile-updated', name: $user->name);
     }
 
-    /**
-     * Send an email verification notification to the current user.
-     */
-    public function sendVerification(): void
-    {
-        $user = Auth::user();
-
-        if ($user->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false));
-
-            return;
-        }
-
-        $user->sendEmailVerificationNotification();
-
-        Session::flash('status', 'verification-link-sent');
-    }
 }; ?>
 
 <section class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
@@ -100,23 +82,6 @@ new class extends Component
             />
             <x-input-error class="mt-2 text-siproc-red text-sm" :messages="$errors->get('email')" />
 
-            @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
-                <div class="mt-3 p-3 bg-yellow-50 rounded-md border border-yellow-200">
-                    <p class="text-sm text-yellow-800">
-                        {{ __('Tu dirección de correo no está verificada.') }}
-
-                        <button wire:click.prevent="sendVerification" class="underline font-medium text-yellow-900 hover:text-black focus:outline-none ml-1">
-                            {{ __('Haz clic aquí para reenviar el correo de verificación.') }}
-                        </button>
-                    </p>
-
-                    @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-semibold text-sm text-green-600">
-                            {{ __('Se ha enviado un nuevo enlace de verificación a tu correo.') }}
-                        </p>
-                    @endif
-                </div>
-            @endif
         </div>
 
         {{-- Datos de la cuenta: solo lectura. El rol lo asigna el registro o un administrador. --}}
