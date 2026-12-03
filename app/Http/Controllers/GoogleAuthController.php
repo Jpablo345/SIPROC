@@ -37,7 +37,8 @@ class GoogleAuthController extends Controller
         $user = User::where('email', $email)->first();
 
         if (!$user) {
-            return $this->fail('No existe una cuenta registrada con este correo institucional.');
+            // La pantalla de login ofrece registrarse solo en este caso.
+            return $this->fail('No existe una cuenta registrada con este correo institucional.', sinCuenta: true);
         }
 
         // Mismas condiciones que el login con contraseña: registro verificado por OTP y con rol asignado.
@@ -55,8 +56,8 @@ class GoogleAuthController extends Controller
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
-    private function fail(string $message)
+    private function fail(string $message, bool $sinCuenta = false)
     {
-        return redirect()->route('login')->withErrors(['email' => $message]);
+        return redirect()->route('login')->withErrors(['email' => $message])->with('sin_cuenta', $sinCuenta);
     }
 }

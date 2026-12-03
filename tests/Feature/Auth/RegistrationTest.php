@@ -146,6 +146,35 @@ class RegistrationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'persona6@ufpso.edu.co']);
     }
 
+    public function test_the_registration_code_lasts_ten_minutes(): void
+    {
+        $this->fillForm()->call('register')->assertHasNoErrors();
+
+        $codigo = User::where('email', 'nuevo@ufpso.edu.co')->first()->oneTimePasswords()->first();
+
+        $this->assertEqualsWithDelta(10, now()->diffInMinutes($codigo->expires_at), 1);
+    }
+
+    public function test_a_mismatched_confirmation_is_reported_on_its_own_field(): void
+    {
+        $this->fillForm()
+            ->set('password_confirmation', 'otra-clave-123')
+            ->call('register')
+            ->assertHasErrors(['password_confirmation' => 'same'])
+            ->assertHasNoErrors('password');
+    }
+
+    public function test_the_code_step_survives_a_page_reload(): void
+    {
+        $this->fillForm()->call('register')->assertSet('step', 'otp');
+
+        // Un componente nuevo (como al recargar) recupera el paso y el correo desde la sesión.
+        Volt::test('pages.auth.register')
+            ->assertSet('step', 'otp')
+            ->assertSet('email', 'nuevo@ufpso.edu.co')
+            ->assertSee('Verifica tu correo');
+    }
+
     private function fillForm(
         string $type = 'student',
         string $code = '1234567',

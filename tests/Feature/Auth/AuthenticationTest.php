@@ -80,7 +80,7 @@ class AuthenticationTest extends TestCase
             ->set('form.code', $other->code)
             ->set('form.password', 'password')
             ->call('login')
-            ->assertHasErrors('form.email');
+            ->assertHasErrors('form.acceso');
 
         $this->assertGuest();
     }
@@ -94,7 +94,7 @@ class AuthenticationTest extends TestCase
             ->set('form.code', $user->code)
             ->set('form.password', 'password')
             ->call('login')
-            ->assertHasErrors('form.email');
+            ->assertHasErrors('form.acceso');
 
         $this->assertGuest();
     }
@@ -116,7 +116,7 @@ class AuthenticationTest extends TestCase
             ->set('form.code', $user->code)
             ->set('form.password', 'password')
             ->call('login')
-            ->assertHasErrors('form.email');
+            ->assertHasErrors('form.acceso');
 
         $this->assertGuest();
     }
@@ -149,5 +149,22 @@ class AuthenticationTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertGuest();
+    }
+
+    public function test_each_access_screen_has_its_own_title(): void
+    {
+        $this->get('/login')->assertSee('<title>Iniciar sesión · SIPROC</title>', false);
+        $this->get('/register')->assertSee('<title>Crear cuenta · SIPROC</title>', false);
+        $this->get('/forgot-password')->assertSee('<title>Restablecer contraseña · SIPROC</title>', false);
+    }
+
+    public function test_link_verification_and_password_confirmation_screens_were_removed(): void
+    {
+        $this->actingAs(User::factory()->teacher()->withRole('Docente')->create());
+
+        // El correo se verifica con un código en el registro; estas pantallas de la plantilla ya no existen.
+        $this->get('/verify-email')->assertNotFound();
+        $this->get('/confirm-password')->assertNotFound();
+        $this->get('/dashboard')->assertOk();
     }
 }

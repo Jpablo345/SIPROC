@@ -32,7 +32,7 @@ class LoginForm extends Form
     protected function messages(): array
     {
         return [
-            'code.required' => 'Ingresa tu código.',
+            'code.required' => 'Escribe tu código estudiantil o docente.',
             'code.regex' => 'El código no es válido.',
         ];
     }
@@ -60,8 +60,9 @@ class LoginForm extends Form
         if (! Auth::attempt($credentials, $this->remember)) {
             RateLimiter::hit($this->throttleKey());
 
+            // Error de todo el formulario (no de un campo): no se sabe cuál de los tres datos falló.
             throw ValidationException::withMessages([
-                'form.email' => trans('auth.failed'),
+                'form.acceso' => trans('auth.failed'),
             ]);
         }
 
@@ -82,7 +83,7 @@ class LoginForm extends Form
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'form.email' => trans('auth.throttle', [
+            'form.acceso' => trans('auth.throttle', [
                 'seconds' => $seconds,
                 'minutes' => ceil($seconds / 60),
             ]),

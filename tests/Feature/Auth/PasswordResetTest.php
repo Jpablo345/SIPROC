@@ -107,6 +107,22 @@ class PasswordResetTest extends TestCase
         Notification::assertSentToTimes($user, CodigoRestablecerContrasena::class, 1);
     }
 
+    public function test_a_mismatched_confirmation_is_reported_on_its_own_field(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        Volt::test('pages.auth.forgot-password')
+            ->set('email', $user->email)
+            ->call('enviarCodigo')
+            ->set('codigo', '123456')
+            ->set('password', 'NuevaClave123')
+            ->set('password_confirmation', 'OtraClave123')
+            ->call('restablecer')
+            ->assertHasErrors(['password_confirmation' => 'same'])
+            ->assertHasNoErrors('password');
+    }
+
     public function test_old_reset_links_lead_to_the_new_screen(): void
     {
         $this->get('/reset-password/token-antiguo?email=a@ufpso.edu.co')
