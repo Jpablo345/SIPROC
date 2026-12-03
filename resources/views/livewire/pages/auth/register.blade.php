@@ -188,7 +188,7 @@ new #[Layout('layouts.guest')] #[Title('Crear cuenta')]
         // Registro terminado: el paso guardado en sesión ya no hace falta.
         $this->backToForm();
 
-        $this->redirect(route('dashboard', absolute: false), navigate: true);
+        $this->redirect(route('dashboard', absolute: false), navigate: false);
     }
 
     /**

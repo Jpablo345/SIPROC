@@ -11,7 +11,9 @@ new class extends Component {
     {
         $logout();
 
-        $this->redirect('/', navigate: true);
+        // Carga completa (no navigate): borra de la memoria de Livewire las páginas internas ya visitadas,
+        // para que la flecha de atrás no las muestre después de cerrar sesión.
+        $this->redirect('/', navigate: false);
     }
 }; ?>
 
