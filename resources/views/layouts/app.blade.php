@@ -14,6 +14,7 @@
     <link href="https://fonts.bunny.net/css?family=open-sans:400,500,600,700&display=swap" rel="stylesheet" />
 
     <x-theme-script />
+    <x-recargar-historial />
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

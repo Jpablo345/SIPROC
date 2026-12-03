@@ -14,7 +14,8 @@ new #[Layout('layouts.guest')] #[Title('Iniciar sesión')] class extends Compone
         $this->validate();
         $this->form->authenticate();
         Session::regenerate();
-        $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
+        // Carga completa: con la flecha de atrás no se vuelve a ver el login guardado en memoria.
+        $this->redirectIntended(default: route('dashboard', absolute: false), navigate: false);
     }
 }; ?>
 <div>
