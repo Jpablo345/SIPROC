@@ -25,6 +25,29 @@ class GoogleLoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_entering_from_another_address_first_moves_to_the_return_address(): void
+    {
+        config(['services.google.redirect' => 'http://localhost:8000/auth/google/callback']);
+
+        // Desde 127.0.0.1 la sesión no llegaría al volver de Google: se pasa antes a localhost:8000.
+        $this->get('http://127.0.0.1:8000/auth/google')
+            ->assertRedirect('http://localhost:8000/auth/google');
+    }
+
+    public function test_entering_from_the_return_address_goes_straight_to_google(): void
+    {
+        config([
+            'services.google.redirect' => 'http://localhost:8000/auth/google/callback',
+            'services.google.client_id' => 'id-de-prueba',
+            'services.google.client_secret' => 'secreto-de-prueba',
+        ]);
+
+        $respuesta = $this->get('http://localhost:8000/auth/google');
+
+        $respuesta->assertRedirect();
+        $this->assertStringStartsWith('https://accounts.google.com/', $respuesta->headers->get('Location'));
+    }
+
     public function test_non_institutional_email_is_rejected(): void
     {
         $this->fakeGoogleUser('alguien@gmail.com');
