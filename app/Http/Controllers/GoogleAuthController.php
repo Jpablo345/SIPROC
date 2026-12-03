@@ -11,6 +11,18 @@ class GoogleAuthController extends Controller
 {
     public function redirect()
     {
+        // El "state" se guarda en la sesión, y la sesión va atada a la dirección del sitio. Si la persona entró
+        // por una dirección distinta a la de retorno (127.0.0.1 frente a localhost, www frente a sin www,
+        // http frente a https), al volver de Google no habría sesión y el login fallaría la primera vez.
+        // Por eso primero se la pasa a la misma dirección donde Google la va a devolver.
+        $retorno = parse_url((string) config('services.google.redirect'));
+        if (isset($retorno['scheme'], $retorno['host'])) {
+            $origen = $retorno['scheme'].'://'.$retorno['host'].(isset($retorno['port']) ? ':'.$retorno['port'] : '');
+            if (rtrim(request()->getSchemeAndHttpHost(), '/') !== $origen) {
+                return redirect()->away($origen.route('google.redirect', absolute: false));
+            }
+        }
+
         // Sin stateless(): Socialite guarda y valida el parámetro "state" (protección CSRF del login).
         return Socialite::driver('google')
             ->with(['prompt' => 'select_account'])
