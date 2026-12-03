@@ -31,6 +31,7 @@ class Quartile
 
     public static function barClass(?string $category): string
     {
-        return self::BARRA[strtoupper(trim((string) $category))] ?? 'bg-gray-200 dark:bg-gray-700';
+        // "Sin categoría" va rayada para no confundirse con Q4 (gris liso). Ver .cuartil-sin en app.css.
+        return self::BARRA[strtoupper(trim((string) $category))] ?? 'cuartil-sin';
     }
 }

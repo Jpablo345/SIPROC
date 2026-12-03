@@ -70,12 +70,16 @@ window.siprocChart = (config) => {
             type: config.type,
             data: {
                 labels: config.labels,
-                datasets: config.datasets.map((dataset) => ({
+                // backgroundColorDark (opcional): colores para el modo oscuro, más claros que los del modo claro.
+                datasets: config.datasets.map(({ backgroundColorDark, ...dataset }) => ({
                     borderRadius: config.type === 'bar' ? 6 : 0,
                     maxBarThickness: config.horizontal ? 22 : 42,
                     borderWidth: config.type === 'doughnut' ? 2 : 0,
                     borderColor: tema().borde,
                     ...dataset,
+                    ...(backgroundColorDark && document.documentElement.classList.contains('dark')
+                        ? { backgroundColor: backgroundColorDark }
+                        : {}),
                 })),
             },
             options: opciones(config),

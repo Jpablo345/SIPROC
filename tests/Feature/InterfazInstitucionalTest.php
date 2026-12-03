@@ -154,10 +154,44 @@ class InterfazInstitucionalTest extends TestCase
             ->assertSet('group', '');
     }
 
-    public function test_dashboard_shows_recent_activity_with_links(): void
+    public function test_dashboard_lists_pending_items_with_links(): void
     {
+        // Sin URL, la publicación debe aparecer en "Productos sin enlace" con su enlace.
+        $this->publicacion->update(['url' => null]);
+
         Livewire::test(Dashboard::class)
-            ->assertViewHas('actividad', fn ($a) => $a->contains(fn ($e) => $e['url'] === route('publicaciones.show', $this->publicacion)))
-            ->assertSee('Panel general');
+            ->assertSee('Panel general')
+            ->assertSee('Pendientes antes de reportar')
+            ->assertViewHas('pendientes', fn ($p) => $p->contains(fn ($item) => $item['clave'] === 'sin_enlace'
+                && $item['ejemplos']->contains('url', route('publicaciones.show', $this->publicacion))));
+    }
+
+    public function test_dashboard_shows_each_group_with_its_production(): void
+    {
+        $this->grupo->update(['group_classification' => 'Categoría A1']);
+
+        Livewire::test(Dashboard::class)
+            ->assertViewHas('tablaGrupos', fn ($t) => $t->contains(fn ($g) => $g['codigo'] === $this->grupo->cod_minciencias
+                && $g['categoria'] === 'A1' && $g['productos'] === 1 && $g['investigadores'] === 1))
+            ->set('year', '2024')
+            ->assertViewHas('tablaGrupos', fn ($t) => $t->firstWhere('codigo', $this->grupo->cod_minciencias)['productos'] === 0);
+    }
+
+    public function test_dashboard_counts_this_months_records_per_person(): void
+    {
+        // En setUp, el docente ya registró una publicación y un investigador este mes.
+        Publication::factory()->create();
+
+        Livewire::test(Dashboard::class)
+            ->assertViewHas('registrosDelMes', fn ($r) => $r->contains(fn ($fila) => $fila['nombre'] === 'Diego Pacheco'
+                && $fila['productos'] === 2 && $fila['investigadores'] === 1))
+            ->assertSee('Registros de este mes');
+    }
+
+    public function test_dashboard_ignores_an_unknown_group_in_the_url(): void
+    {
+        Livewire::withQueryParams(['grupo' => 'NO-EXISTE'])
+            ->test(Dashboard::class)
+            ->assertSet('group', '');
     }
 }

@@ -35,7 +35,7 @@
                     </header>
                 @endif
 
-                <main class="flex-1 px-6 py-6 lg:px-10 lg:py-8">
+                <main class="flex-1 px-6 pb-24 pt-6 lg:px-10 lg:pb-24 lg:pt-8">
                     <div class="mx-auto w-full max-w-7xl">
                         {{ $slot }}
                     </div>

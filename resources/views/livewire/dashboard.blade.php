@@ -1,14 +1,9 @@
 <div>
-    {{-- Encabezado: saludo y resumen del mes, con la acción principal siempre arriba a la derecha --}}
+    {{-- Encabezado: qué es la página y la acción principal --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
-            <p class="text-sm text-slate-500 dark:text-gray-400">{{ $saludo }}</p>
-            <h2 class="page-title">Panel general</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-gray-400">
-                Este mes se registraron
-                <b class="whitespace-nowrap text-siproc-ink dark:text-white">{{ $resumenMes['publicaciones'] }} {{ $resumenMes['publicaciones'] === 1 ? 'publicación' : 'publicaciones' }}</b>
-                y <b class="whitespace-nowrap text-siproc-ink dark:text-white">{{ $resumenMes['investigadores'] }} {{ $resumenMes['investigadores'] === 1 ? 'investigador' : 'investigadores' }}</b>.
-            </p>
+            <h1 class="page-title">Panel general</h1>
+            <p class="mt-1 text-sm text-slate-600 dark:text-gray-400">Producción de los grupos de investigación de la Facultad de Ingenierías.</p>
         </div>
 
         <a href="{{ route('publicaciones.index') }}" wire:navigate class="btn btn-primary shrink-0 self-start">
@@ -16,8 +11,8 @@
         </a>
     </div>
 
-    {{-- Filtros en su propia fila, para que no compitan por espacio con el título --}}
-    <div class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filtros del panel">
+    {{-- Filtros, con el texto de a qué datos aplican --}}
+    <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2" role="group" aria-label="Filtros del panel">
         <label for="filtro-anio" class="sr-only">Año</label>
         <select id="filtro-anio" wire:model.live="year" class="field py-2 text-sm">
             <option value="">Todos los años</option>
@@ -26,111 +21,254 @@
             @endforeach
         </select>
         <label for="filtro-grupo" class="sr-only">Grupo</label>
-        <select id="filtro-grupo" wire:model.live="group" class="field max-w-[16rem] py-2 text-sm">
+        <select id="filtro-grupo" wire:model.live="group" class="field max-w-[18rem] py-2 text-sm">
             <option value="">Todos los grupos</option>
             @foreach ($grupos as $grupo)
                 <option value="{{ $grupo->cod_minciencias }}">{{ $grupo->group_name }}</option>
             @endforeach
         </select>
-        @if ($year !== '' || $group !== '')
-            <button type="button" wire:click="limpiarFiltros" class="btn btn-outline">
-                <x-icon name="x-mark" class="h-4 w-4" /> Quitar filtros
-            </button>
-        @endif
+        <p class="text-sm text-slate-600 dark:text-gray-400" aria-live="polite">
+            @if ($alcance)
+                Mostrando <b class="font-semibold text-siproc-ink dark:text-white">{{ $alcance }}</b>
+                <button type="button" wire:click="limpiarFiltros" class="ml-1 font-semibold text-siproc-red-dark underline-offset-4 hover:underline dark:text-red-300">Quitar filtros</button>
+            @else
+                Mostrando toda la producción registrada
+            @endif
+        </p>
     </div>
 
-    <div class="mt-6 space-y-6" wire:loading.class="pointer-events-none" wire:target="year,group,limpiarFiltros">
-        {{-- Indicadores --}}
-        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">
-            @foreach ($indicadores as $indicador)
-                <div class="card relative overflow-hidden p-5">
-                    <div wire:loading.delay wire:target="year,group,limpiarFiltros" class="skeleton absolute inset-0 rounded-none"></div>
-                    <div class="flex items-center justify-between">
-                        <p class="text-sm font-semibold text-slate-500 dark:text-gray-400">{{ $indicador['titulo'] }}</p>
-                        <span class="rounded-lg p-2 {{ $indicador['color'] }}"><x-icon :name="$indicador['icono']" class="h-5 w-5" /></span>
+    <div class="mt-6 space-y-6" wire:loading.class="pointer-events-none opacity-60" wire:target="year,group,limpiarFiltros">
+
+        {{-- Resumen en una sola franja: cuatro cifras sin íconos decorativos --}}
+        <section class="card p-0" aria-label="Resumen">
+            <dl class="grid grid-cols-2 divide-siproc-line lg:grid-cols-4 lg:divide-x dark:divide-gray-800">
+                @foreach ($indicadores as $i => $indicador)
+                    <div @class([
+                        'px-5 py-4 sm:px-6',
+                        'border-b border-siproc-line dark:border-gray-800 lg:border-b-0' => $i < 2,
+                        'border-r border-siproc-line dark:border-gray-800 lg:border-r-0' => $i % 2 === 0,
+                    ])>
+                        <dt class="flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-gray-400">
+                            <x-icon :name="$indicador['icono']" class="h-4 w-4" /> {{ $indicador['titulo'] }}
+                        </dt>
+                        <dd class="mt-1 font-display text-3xl font-bold tabular-nums text-siproc-ink dark:text-white">{{ number_format($indicador['valor'], 0, ',', '.') }}</dd>
+                        @if ($indicador['pie'])
+                            <dd class="mt-0.5 text-sm text-slate-600 dark:text-gray-400">
+                                @isset($indicador['pie']['delta'])
+                                    @php $delta = $indicador['pie']['delta']; @endphp
+                                    <span class="font-semibold text-siproc-ink dark:text-white">
+                                        {{ $delta === 0 ? 'Igual' : ($delta > 0 ? abs($delta).' más' : abs($delta).' menos') }}
+                                    </span>
+                                @endisset
+                                @isset($indicador['pie']['valor'])
+                                    <span class="font-semibold text-siproc-ink dark:text-white">{{ $indicador['pie']['valor'] }}</span>
+                                @endisset
+                                {{ $indicador['pie']['texto'] }}
+                            </dd>
+                        @endif
                     </div>
-                    <p class="mt-3 font-display text-4xl font-bold">{{ number_format($indicador['valor'], 0, ',', '.') }}</p>
-                    <p class="mt-1 text-sm">
-                        @isset($indicador['pie']['delta'])
-                            @php $delta = $indicador['pie']['delta']; @endphp
-                            <span class="font-semibold {{ $delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($delta < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500') }}">
-                                {{ $delta > 0 ? '▲' : ($delta < 0 ? '▼' : '=') }} {{ abs($delta) }}
-                            </span>
-                        @endisset
-                        @isset($indicador['pie']['valor'])
-                            <span class="font-semibold text-siproc-ink dark:text-white">{{ $indicador['pie']['valor'] }}</span>
-                        @endisset
-                        <span class="text-slate-500 dark:text-gray-400">{{ $indicador['pie']['texto'] }}</span>
-                    </p>
-                </div>
-            @endforeach
+                @endforeach
+            </dl>
         </section>
 
-        {{-- Producción por año y por tipo --}}
+        {{-- Pendientes antes de reportar --}}
+        <section class="card" aria-labelledby="titulo-pendientes">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="titulo-pendientes" class="section-title">Pendientes antes de reportar</h2>
+                <p class="text-sm text-slate-600 dark:text-gray-400">Datos que faltan en lo registrado{{ $alcance ? ' para '.$alcance : '' }}.</p>
+            </div>
+
+            @if ($pendientes->isEmpty())
+                <div class="mt-4 flex items-center gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <x-icon name="check-circle" class="h-5 w-5" />
+                    No falta nada en lo registrado{{ $alcance ? ' para '.$alcance : '' }}.
+                </div>
+            @else
+                <ul class="mt-4 divide-y divide-siproc-line dark:divide-gray-800">
+                    @foreach ($pendientes as $p)
+                        <li wire:key="pendiente-{{ $p['clave'] }}" x-data="{ abierto: false }" class="py-3 first:pt-0 last:pb-0">
+                            <div class="grid grid-cols-[2.5rem_1fr] items-start gap-x-4 gap-y-2 sm:grid-cols-[2.5rem_1fr_auto]">
+                                <span class="flex h-10 w-10 items-center justify-center rounded-full bg-siproc-rose text-siproc-red-dark dark:bg-red-500/15 dark:text-red-300">
+                                    <x-icon :name="$p['icono']" class="h-5 w-5" />
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-siproc-ink dark:text-white">
+                                        <span class="font-display text-xl font-bold tabular-nums text-siproc-red-dark dark:text-red-300">{{ $p['total'] }}</span>
+                                        <span class="font-semibold">{{ $p['titulo'] }}</span>
+                                    </p>
+                                    <p class="text-sm text-slate-600 dark:text-gray-400">
+                                        {{ $p['detalle'] }}
+                                        @if ($p['responsables']->isNotEmpty())
+                                            Registró:
+                                            {{ $p['responsables']->map(fn ($r) => $r['nombre'].' ('.$r['total'].')')->implode(', ') }}.
+                                        @endif
+                                    </p>
+                                </div>
+                                <button type="button" @click="abierto = ! abierto" :aria-expanded="abierto"
+                                    aria-controls="ejemplos-{{ $p['clave'] }}"
+                                    class="btn btn-outline btn-sm col-start-2 justify-self-start sm:col-start-auto sm:justify-self-end">
+                                    <span x-text="abierto ? 'Ocultar' : 'Ver'">Ver</span>
+                                    <x-icon name="chevron-down" class="h-4 w-4 transition-transform" x-bind:class="abierto && 'rotate-180'" />
+                                </button>
+                            </div>
+                            <ul id="ejemplos-{{ $p['clave'] }}" x-show="abierto" x-collapse x-cloak class="mt-2 space-y-1 pl-14 text-sm">
+                                @foreach ($p['ejemplos'] as $ejemplo)
+                                    <li>
+                                        <a href="{{ $ejemplo['url'] }}" wire:navigate class="text-siproc-red-dark underline-offset-4 hover:underline dark:text-red-300">{{ \Illuminate\Support\Str::limit($ejemplo['texto'], 90) }}</a>
+                                    </li>
+                                @endforeach
+                                @if ($p['total'] > $p['ejemplos']->count())
+                                    <li class="text-slate-600 dark:text-gray-400">y {{ $p['total'] - $p['ejemplos']->count() }} más.</li>
+                                @endif
+                            </ul>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+
+        {{-- Tablero por grupo --}}
+        <section class="card p-0" aria-labelledby="titulo-grupos">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-6">
+                <h2 id="titulo-grupos" class="section-title">Grupos de investigación</h2>
+                <p class="text-sm text-slate-600 dark:text-gray-400">{{ $year !== '' ? 'Producción de '.$year : 'Toda la producción registrada' }}</p>
+            </div>
+
+            @if ($tablaGrupos->isEmpty())
+                <x-empty-state icon="user-group" message="Todavía no hay grupos de investigación registrados." />
+            @else
+                <div class="mt-3 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-y border-siproc-line text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-gray-800 dark:text-gray-400">
+                            <tr>
+                                <th scope="col" class="px-4 py-2.5 sm:px-6">Grupo</th>
+                                <th scope="col" class="hidden px-3 py-2.5 sm:table-cell">Categoría</th>
+                                <th scope="col" class="px-2 py-2.5 text-right sm:px-3">Productos</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right md:table-cell">Artículos</th>
+                                <th scope="col" class="hidden px-3 py-2.5 lg:table-cell">Cuartiles</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right md:table-cell">Libros</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right sm:table-cell">Investigadores</th>
+                                <th scope="col" class="px-4 py-2.5 text-right sm:px-6"><span class="hidden sm:inline">Por completar</span><span class="sm:hidden">Pendientes</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-siproc-line dark:divide-gray-800">
+                            @foreach ($tablaGrupos as $g)
+                                <tr wire:key="grupo-{{ $g['codigo'] }}" @class(['bg-siproc-rose/60 dark:bg-red-500/10' => $g['seleccionado']])>
+                                    <th scope="row" class="px-4 py-3 font-normal sm:px-6">
+                                        <a href="{{ route('estructura.grupos.show', $g['codigo']) }}" wire:navigate class="font-semibold text-siproc-ink underline-offset-4 hover:text-siproc-red-dark hover:underline dark:text-white dark:hover:text-red-300">{{ $g['nombre'] }}</a>
+                                        <span class="block text-xs text-slate-600 dark:text-gray-400">
+                                            {{ $g['codigo'] }}
+                                            @if ($g['categoria'])
+                                                <span class="ml-1 inline-flex rounded px-1.5 font-semibold sm:hidden {{ $g['categoria_clase'] }}">{{ $g['categoria'] }}</span>
+                                            @endif
+                                        </span>
+                                    </th>
+                                    <td class="hidden px-3 py-3 sm:table-cell">
+                                        @if ($g['categoria'])
+                                            <span class="inline-flex min-w-9 justify-center rounded-md px-2 py-0.5 font-semibold tabular-nums {{ $g['categoria_clase'] }}">{{ $g['categoria'] }}</span>
+                                        @else
+                                            <span class="text-slate-600 dark:text-gray-400">Sin categoría</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-2 py-3 text-right font-semibold tabular-nums sm:px-3">{{ $g['productos'] }}</td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums md:table-cell">
+                                        {{ $g['articulos'] }}
+                                        @if ($g['q12'] > 0)
+                                            <span class="block text-xs text-slate-600 dark:text-gray-400">{{ $g['q12'] }} en Q1–Q2</span>
+                                        @endif
+                                    </td>
+                                    <td class="hidden px-3 py-3 lg:table-cell">
+                                        @if ($g['cuartiles']->isNotEmpty())
+                                            <div class="flex h-2.5 w-32 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="img"
+                                                aria-label="Artículos por cuartil: {{ $g['cuartiles']->map(fn ($c) => $c['categoria'].' '.$c['total'])->implode(', ') }}"
+                                                title="{{ $g['cuartiles']->map(fn ($c) => $c['categoria'].': '.$c['total'])->implode(' · ') }}">
+                                                @foreach ($g['cuartiles'] as $c)
+                                                    <div class="{{ $c['clase'] }}" style="width: {{ $c['porcentaje'] }}%"></div>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <span class="text-slate-600 dark:text-gray-400">Sin artículos</span>
+                                        @endif
+                                    </td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums md:table-cell">{{ $g['libros'] }}</td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums sm:table-cell">{{ $g['investigadores'] }}</td>
+                                    <td class="px-4 py-3 text-right tabular-nums sm:px-6">
+                                        @if ($g['por_completar'] > 0)
+                                            <span class="font-semibold text-siproc-red-dark dark:text-red-300">{{ $g['por_completar'] }}</span>
+                                        @else
+                                            <span class="text-slate-600 dark:text-gray-400">0</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p class="px-5 py-3 text-xs text-slate-600 sm:px-6 dark:text-gray-400">
+                    "Por completar" cuenta los artículos del grupo sin DOI o en una revista sin categoría.
+                </p>
+            @endif
+        </section>
+
+        {{-- Producción por año, cuartiles y tipos --}}
         <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <div class="card relative xl:col-span-2">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="section-title">Producción por año</h3>
-                    <span class="text-xs text-slate-500 dark:text-gray-400">Publicaciones por año de publicación</span>
+            <div class="card xl:col-span-2">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="section-title">Producción por año</h2>
+                    <p class="text-sm text-slate-600 dark:text-gray-400">Según el año de publicación{{ $year !== '' ? '; en rojo vivo, '.$year : '' }}</p>
                 </div>
                 <div class="relative mt-4">
-                    <div wire:loading.delay wire:target="year,group,limpiarFiltros" class="skeleton absolute inset-0 z-10"></div>
                     @if ($graficaAnios)
-                        <x-chart :config="$graficaAnios" label="Gráfica de barras con las publicaciones por año" />
+                        <x-chart :config="$graficaAnios" label="Gráfica de barras con los productos por año de publicación" />
+                        <table class="sr-only">
+                            <caption>Productos por año de publicación</caption>
+                            <tr><th scope="col">Año</th><th scope="col">Productos</th></tr>
+                            @foreach ($graficaAnios['labels'] as $k => $etiqueta)
+                                <tr><td>{{ $etiqueta }}</td><td>{{ $graficaAnios['datasets'][0]['data'][$k] }}</td></tr>
+                            @endforeach
+                        </table>
                     @else
-                        <x-empty-state icon="chart-bar" message="Todavía no hay publicaciones con año registrado." class="h-64" />
-                    @endif
-                </div>
-            </div>
-
-            <div class="card relative">
-                <h3 class="section-title">Por tipo de producto</h3>
-                <div class="relative mt-4">
-                    <div wire:loading.delay wire:target="year,group,limpiarFiltros" class="skeleton absolute inset-0 z-10"></div>
-                    @if ($graficaTipos)
-                        <x-chart :config="$graficaTipos" label="Gráfica circular con la distribución de publicaciones por tipo" height="h-72" />
-                    @else
-                        <x-empty-state message="No hay publicaciones con estos filtros." class="h-72" />
-                    @endif
-                </div>
-            </div>
-        </section>
-
-        {{-- Producción por grupo y actividad reciente --}}
-        <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-            <div class="card relative xl:col-span-2">
-                <h3 class="section-title">Producción por grupo</h3>
-                <div class="relative mt-4">
-                    <div wire:loading.delay wire:target="year,group,limpiarFiltros" class="skeleton absolute inset-0 z-10"></div>
-                    @if ($graficaGrupos)
-                        <x-chart :config="$graficaGrupos" label="Gráfica de barras con las publicaciones de cada grupo de investigación" height="h-72" />
-                    @else
-                        <x-empty-state icon="user-group" message="Ningún grupo tiene publicaciones con estos filtros." class="h-72" />
+                        <x-empty-state icon="chart-bar" class="h-64"
+                            :message="$alcance ? 'No hay productos con año para '.$alcance.'.' : 'Todavía no hay productos con año de publicación.'">
+                            @if ($alcance)
+                                <button type="button" wire:click="limpiarFiltros" class="btn btn-outline btn-sm">Quitar filtros</button>
+                            @endif
+                        </x-empty-state>
                     @endif
                 </div>
             </div>
 
             <div class="card">
-                <h3 class="section-title">Actividad reciente</h3>
-                @if ($actividad->isEmpty())
-                    <x-empty-state icon="clock" message="Aquí aparecerá lo que se registre en el sistema." />
+                <h2 class="section-title">Artículos por cuartil</h2>
+                @if ($cuartiles['total'] > 0)
+                    <p class="mt-1 text-sm text-slate-600 dark:text-gray-400">{{ $cuartiles['total'] }} {{ $cuartiles['total'] === 1 ? 'artículo' : 'artículos' }}, según la categoría de la revista.</p>
+                    <div class="mt-4 flex h-4 overflow-hidden rounded-full" role="img"
+                        aria-label="Distribución de artículos por cuartil: {{ $cuartiles['items']->map(fn ($c) => $c['categoria'].' '.$c['total'])->implode(', ') }}">
+                        @foreach ($cuartiles['items'] as $c)
+                            <div class="{{ $c['clase'] }}" style="width: {{ $c['porcentaje'] }}%"></div>
+                        @endforeach
+                    </div>
+                    <ul class="mt-3 space-y-1.5 text-sm">
+                        @foreach ($cuartiles['items'] as $c)
+                            <li class="flex items-center gap-2 text-slate-700 dark:text-gray-300">
+                                <span class="h-3 w-3 rounded-sm {{ $c['clase'] }}"></span>
+                                <span class="flex-1">{{ $c['categoria'] }}</span>
+                                <b class="tabular-nums">{{ $c['total'] }}</b>
+                            </li>
+                        @endforeach
+                    </ul>
                 @else
-                    <ul class="mt-4 space-y-4 text-sm">
-                        @foreach ($actividad as $evento)
-                            <li class="flex gap-3">
-                                <x-avatar :name="$evento['quien'] ?? 'Sistema'" size="sm" />
-                                <div class="min-w-0">
-                                    <p class="text-slate-700 dark:text-gray-300">
-                                        <b class="text-siproc-ink dark:text-white">{{ $evento['quien'] ?? 'Alguien' }}</b>
-                                        {{ $evento['accion'] }}
-                                        @if ($evento['url'])
-                                            <a href="{{ $evento['url'] }}" wire:navigate class="font-medium text-siproc-red-dark hover:underline dark:text-red-300">“{{ \Illuminate\Support\Str::limit($evento['que'], 70) }}”</a>
-                                        @else
-                                            <span class="font-medium">“{{ \Illuminate\Support\Str::limit($evento['que'], 70) }}”</span>
-                                        @endif
-                                    </p>
-                                    <p class="mt-0.5 text-xs text-slate-400 dark:text-gray-500">{{ $evento['cuando']->diffForHumans() }}</p>
-                                </div>
+                    <x-empty-state icon="newspaper" class="py-6"
+                        :message="$alcance ? 'No hay artículos para '.$alcance.'.' : 'Todavía no hay artículos registrados.'" />
+                @endif
+
+                @if ($tipos->isNotEmpty())
+                    <h3 class="mt-6 text-sm font-semibold text-siproc-ink dark:text-white">Por tipo de producto</h3>
+                    <ul class="mt-2 space-y-1.5 text-sm">
+                        @foreach ($tipos as $tipo)
+                            <li class="flex justify-between gap-3 text-slate-700 dark:text-gray-300">
+                                <span class="truncate">{{ $tipo['name'] }}</span>
+                                <b class="tabular-nums">{{ $tipo['count'] }}</b>
                             </li>
                         @endforeach
                     </ul>
@@ -138,29 +276,47 @@
             </div>
         </section>
 
-        {{-- Artículos por cuartil --}}
-        <section class="card">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="section-title">Artículos por cuartil de la revista</h3>
-                <span class="text-xs text-slate-500 dark:text-gray-400">{{ $cuartiles['total'] }} {{ $cuartiles['total'] === 1 ? 'artículo' : 'artículos' }}</span>
+        {{-- Registros de este mes, por persona --}}
+        <section class="card p-0" aria-labelledby="titulo-registros">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5 sm:px-6">
+                <h2 id="titulo-registros" class="section-title">Registros de este mes</h2>
+                <p class="text-sm text-slate-600 dark:text-gray-400">Quién registró qué desde el 1 de {{ now()->translatedFormat('F') }}. No usa los filtros.</p>
             </div>
-            @if ($cuartiles['total'] > 0)
-                <div class="mt-4 flex h-4 overflow-hidden rounded-full" role="img"
-                    aria-label="Distribución de artículos por cuartil: {{ $cuartiles['items']->map(fn ($c) => $c['categoria'].' '.$c['total'])->implode(', ') }}">
-                    @foreach ($cuartiles['items'] as $c)
-                        <div class="{{ $c['clase'] }}" style="width: {{ $c['porcentaje'] }}%"></div>
-                    @endforeach
-                </div>
-                <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    @foreach ($cuartiles['items'] as $c)
-                        <span class="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                            <span class="h-3 w-3 rounded-sm {{ $c['clase'] }}"></span>
-                            {{ $c['categoria'] }} · <b>{{ $c['total'] }}</b>
-                        </span>
-                    @endforeach
-                </div>
+            @if ($registrosDelMes->isEmpty())
+                <x-empty-state icon="clock" message="Nadie ha registrado nada este mes." />
             @else
-                <x-empty-state icon="newspaper" message="No hay artículos con estos filtros." class="py-6" />
+                <div class="mt-3 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-y border-siproc-line text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-gray-800 dark:text-gray-400">
+                            <tr>
+                                <th scope="col" class="px-5 py-2.5 sm:px-6">Persona</th>
+                                <th scope="col" class="px-3 py-2.5 text-right">Productos</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right sm:table-cell">Investigadores</th>
+                                <th scope="col" class="hidden px-3 py-2.5 text-right sm:table-cell">Eventos</th>
+                                <th scope="col" class="hidden px-5 py-2.5 text-right sm:table-cell sm:px-6">Último registro</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-siproc-line dark:divide-gray-800">
+                            @foreach ($registrosDelMes as $r)
+                                <tr>
+                                    <th scope="row" class="px-5 py-3 font-normal sm:px-6">
+                                        <span class="flex items-center gap-3">
+                                            <x-avatar :name="$r['nombre']" size="sm" />
+                                            <span>
+                                                <span class="block font-semibold text-siproc-ink dark:text-white">{{ $r['nombre'] }}</span>
+                                                <span class="block text-xs text-slate-600 sm:hidden dark:text-gray-400">{{ $r['investigadores'] }} investigadores · {{ $r['eventos'] }} eventos</span>
+                                            </span>
+                                        </span>
+                                    </th>
+                                    <td class="px-3 py-3 text-right tabular-nums">{{ $r['productos'] }}</td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums sm:table-cell">{{ $r['investigadores'] }}</td>
+                                    <td class="hidden px-3 py-3 text-right tabular-nums sm:table-cell">{{ $r['eventos'] }}</td>
+                                    <td class="hidden px-5 py-3 text-right text-slate-600 sm:table-cell sm:px-6 dark:text-gray-400">{{ $r['ultimo']?->diffForHumans() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endif
         </section>
     </div>
