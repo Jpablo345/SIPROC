@@ -19,6 +19,7 @@ class RoleSeeder extends Seeder
             'editar-todos', 'eliminar-todos',
             'gestionar-usuarios',
             'gestionar-tipos',
+            'ver-auditoria',
         ];
 
         foreach ($permisos as $p) {

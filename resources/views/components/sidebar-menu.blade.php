@@ -44,7 +44,23 @@
                 ['label' => 'Instituciones', 'route' => 'estructura.instituciones', 'icon' => 'building-library'],
             ],
         ],
+        [
+            'title' => 'Administración',
+            'items' => [
+                ['label' => 'Usuarios y roles', 'route' => 'administracion.usuarios', 'icon' => 'shield-check', 'can' => 'gestionar-usuarios'],
+                ['label' => 'Auditoría', 'route' => 'administracion.auditoria', 'icon' => 'clock', 'can' => 'ver-auditoria'],
+            ],
+        ],
     ];
+
+    // Un enlace con "can" solo lo ve quien tiene ese permiso; una sección sin enlaces no se muestra.
+    $sections = collect($sections)
+        ->map(fn (array $section) => [...$section, 'items' => array_filter(
+            $section['items'],
+            fn (array $item) => ! isset($item['can']) || auth()->user()->can($item['can']),
+        )])
+        ->filter(fn (array $section) => $section['items'] !== [])
+        ->all();
 
     $isActive = fn (array $item) => request()->routeIs(...(array) ($item['active'] ?? $item['route']));
 

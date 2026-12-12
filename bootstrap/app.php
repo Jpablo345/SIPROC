@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
         ]);
 
+        // Una cuenta desactivada pierde el acceso en su siguiente petición, aunque tenga la sesión abierta.
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsureAccountIsActive::class);
+
         // Usuario de la app para los triggers de auditoría (también aplica a /livewire/update).
         $middleware->appendToGroup('web', \App\Http\Middleware\SetDatabaseAuditUser::class);
     })

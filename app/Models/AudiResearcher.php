@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\IsAuditRow;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AudiResearcher extends Model
 {
-    use HasFactory;
+    use HasFactory, IsAuditRow;
 
     protected $table = 'audi_researcher';
     protected $primaryKey = 'consecutivo';
