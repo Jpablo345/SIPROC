@@ -60,7 +60,35 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Una cuenta desactivada no puede entrar, pero conserva sus registros y su historial.
+     */
+    public function isDeactivated(): bool
+    {
+        return $this->deactivated_at !== null;
+    }
+
+    public function deactivate(): void
+    {
+        $this->forceFill(['deactivated_at' => now()])->save();
+    }
+
+    public function activate(): void
+    {
+        $this->forceFill(['deactivated_at' => null])->save();
+    }
+
+    /**
+     * Si es la única cuenta activa con rol Administrador: sin ella nadie podría gestionar usuarios.
+     */
+    public function isLastActiveAdministrator(): bool
+    {
+        return $this->hasRole('Administrador')
+            && static::role('Administrador')->whereNull('deactivated_at')->whereKeyNot($this->getKey())->doesntExist();
     }
 }

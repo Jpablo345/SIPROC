@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use App\Policies\OwnedRecordPolicy;
 use App\Policies\PublicationTypePolicy;
+use App\Policies\UserPolicy;
 use App\Models\{
     Publication,
     Event,
@@ -14,7 +15,8 @@ use App\Models\{
     Institution,
     Journal,
     PublicationType,
-    BookType
+    BookType,
+    User
 };
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Component;
@@ -49,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         Gate::policy(PublicationType::class, PublicationTypePolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
 
         on('exception', function ($target, $e, $stopPropagation) {
             if ($e instanceof AuthorizationException && $target instanceof Component) {

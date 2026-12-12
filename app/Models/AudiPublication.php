@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\IsAuditRow;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class AudiPublication extends Model
 {
-    use HasFactory;
+    use HasFactory, IsAuditRow;
 
     protected $table = 'audi_publication';
     protected $primaryKey = 'consecutivo';
@@ -22,4 +23,11 @@ class AudiPublication extends Model
         'accion',
         'app_user_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'extra_attributes' => 'array',
+        ];
+    }
 }

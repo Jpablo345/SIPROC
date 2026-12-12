@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Forms;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -57,12 +58,20 @@ class LoginForm extends Form
             fn ($query) => $query->whereNotNull('email_verified_at'),
         ];
 
-        if (! Auth::attempt($credentials, $this->remember)) {
+        // El aviso de cuenta desactivada solo se da a quien escribió bien la contraseña.
+        $desactivada = false;
+        $puedeEntrar = function (User $user) use (&$desactivada): bool {
+            $desactivada = $user->isDeactivated();
+
+            return ! $desactivada;
+        };
+
+        if (! Auth::attemptWhen($credentials, $puedeEntrar, $this->remember)) {
             RateLimiter::hit($this->throttleKey());
 
             // Error de todo el formulario (no de un campo): no se sabe cuál de los tres datos falló.
             throw ValidationException::withMessages([
-                'form.acceso' => trans('auth.failed'),
+                'form.acceso' => $desactivada ? trans('auth.deactivated') : trans('auth.failed'),
             ]);
         }
 

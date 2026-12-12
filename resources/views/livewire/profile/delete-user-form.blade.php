@@ -17,6 +17,12 @@ new class extends Component
             'password' => ['required', 'string', 'current_password'],
         ]);
 
+        if (Auth::user()->isLastActiveAdministrator()) {
+            $this->addError('password', 'Eres la única cuenta con rol Administrador. Dale ese rol a otra persona antes de eliminar la tuya.');
+
+            return;
+        }
+
         tap(Auth::user(), $logout(...))->delete();
 
         $this->redirect('/', navigate: true);

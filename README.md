@@ -101,6 +101,14 @@ La interfaz sigue el Manual de Identidad Visual UFPSO (M-GC-DMT-002): rojo insti
 - Avisos flotantes: `$this->dispatch('notify', type: 'success', message: '...')` desde Livewire, o `session()->flash('status', '...')` con `<x-flash-status />` en la vista.
 - Confirmaciones: `$dispatch('confirmar', { message: '...', action: () => $wire.delete(id) })` desde un botón.
 
+## Usuarios, roles y auditoría
+
+Solo el rol Administrador ve la sección "Administración" del menú.
+
+- `/administracion/usuarios`: cambia el rol de una cuenta (una cuenta tiene un solo rol), la desactiva o la vuelve a activar. Una cuenta desactivada no entra ni con contraseña ni con Google, y si tenía la sesión abierta la pierde. Nadie cambia su propia cuenta, así siempre queda un administrador activo.
+- `/administracion/auditoria`: consulta de `audi_publication`, `audi_researcher`, `audi_publication_type_field` y `audi_users`. Las llenan triggers de PostgreSQL; la aplicación solo las lee. La contraseña nunca se guarda, solo que cambió.
+- Para dar el rol Administrador a una cuenta que ya existe: `php artisan siproc:crear-admin --existente`.
+
 ## Exportaciones
 
 El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes.

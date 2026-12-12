@@ -7,6 +7,8 @@ use App\Livewire\Publicaciones\ConfigurarCamposTipo;
 use App\Livewire\Publicaciones\Journals;
 use App\Livewire\Publicaciones\TiposLibro;
 use App\Http\Controllers\GoogleAuthController;
+use App\Livewire\Administracion\Auditoria;
+use App\Livewire\Administracion\GestionUsuarios;
 use App\Livewire\Fichas\FichaGrupo;
 use App\Livewire\Fichas\FichaInvestigador;
 use App\Livewire\Fichas\FichaPublicacion;
@@ -47,6 +49,12 @@ Route::middleware(['auth', 'verified', 'can:consultar'])->group(function () {
         Route::get('revistas', Journals::class)->name('journals');
         Route::get('tipos-libro', TiposLibro::class)->name('tipos-libro');
         Route::get('{publication}', FichaPublicacion::class)->whereNumber('publication')->name('show');
+    });
+
+    // Solo Administrador
+    Route::prefix('administracion')->name('administracion.')->group(function () {
+        Route::get('usuarios', GestionUsuarios::class)->middleware('can:gestionar-usuarios')->name('usuarios');
+        Route::get('auditoria', Auditoria::class)->middleware('can:ver-auditoria')->name('auditoria');
     });
 });
 

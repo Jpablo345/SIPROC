@@ -58,6 +58,10 @@ class GoogleAuthController extends Controller
             return $this->fail('Tu cuenta aún no está verificada. Completa el registro con el código enviado a tu correo.');
         }
 
+        if ($user->isDeactivated()) {
+            return $this->fail(trans('auth.deactivated'));
+        }
+
         if ($user->roles()->doesntExist()) {
             return $this->fail('Tu cuenta no tiene un rol asignado. Contacta al administrador.');
         }
