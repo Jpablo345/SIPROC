@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Publicaciones\SavePublicationAction;
+use App\Livewire\Concerns\HandlesDynamicFields;
 use App\Livewire\Concerns\ValidatesPublication;
 use App\Models\Book;
 use App\Models\BookType;
@@ -12,7 +13,7 @@ use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
 new class extends Component {
-    use WithPagination, ValidatesPublication;
+    use WithPagination, ValidatesPublication, HandlesDynamicFields;
 
     public string $search = '';
     public ?int $editingId = null;
@@ -39,6 +40,13 @@ new class extends Component {
     public function mount(): void
     {
         $this->bookTypeId = PublicationType::idByName('libro');
+        $this->resetExtra();
+    }
+
+    /** Aquí el tipo es fijo: no lo elige la persona. */
+    protected function dynamicTypeId(): ?int
+    {
+        return $this->bookTypeId;
     }
 
     public function updatedSearch(): void
@@ -63,6 +71,7 @@ new class extends Component {
         $this->means_of_dissemination = $book->means_of_dissemination;
         $this->editorial = $book->editorial;
         $this->book_type_id = $book->book_type_id;
+        $this->resetExtra($book->publication?->extra_attributes ?? []);
 
         $this->selectedAuthors = $book->publication?->researchers
             ->sortBy(fn (Researcher $r) => $r->pivot->author_order ?? 999)
@@ -83,6 +92,8 @@ new class extends Component {
         } else {
             $this->authorize('create', Publication::class);
         }
+        $dynamic = $this->dynamicValidation($this->editingId);
+
         $this->validate(
             [
                 ...$this->publicationRules(),
@@ -91,6 +102,7 @@ new class extends Component {
                 'editorial' => ['nullable', 'string', 'max:255'],
                 'book_type_id' => ['nullable', 'integer', 'exists:book_type,book_type_id'],
                 ...$this->authorRules(),
+                ...$dynamic['rules'],
             ],
             [
                 ...$this->publicationMessages(),
@@ -100,7 +112,9 @@ new class extends Component {
                 'means_of_dissemination.max' => 'El medio de divulgación no puede superar 100 caracteres.',
                 'editorial.max' => 'La editorial no puede superar 255 caracteres.',
                 'book_type_id.exists' => 'El tipo de libro no es válido.',
-            ]
+                ...$dynamic['messages'],
+            ],
+            $dynamic['attributes'],
         );
 
         $publicationData = [
@@ -126,6 +140,9 @@ new class extends Component {
             publicationId: $this->editingId,
             isArticle: false,
             isBook: true,
+            extraAttributes: $this->extraForStorage(
+                $this->editingId ? Publication::find($this->editingId)?->extra_attributes : null
+            ),
         );
 
         session()->flash('status', $this->editingId ? 'Libro actualizado.' : 'Libro creado.');
@@ -184,6 +201,7 @@ new class extends Component {
         $this->means_of_dissemination = null;
         $this->editorial = null;
         $this->book_type_id = null;
+        $this->resetExtra();
         $this->selectedAuthors = [];
         $this->resetValidation();
     }
@@ -305,6 +323,9 @@ new class extends Component {
                     class="form-label" />
                 <x-text-input id="editorial" wire:model="editorial" type="text" class="mt-2 block w-full" />
             </div>
+            @foreach ($this->dynamicFields as $field)
+                <x-dynamic-field :field="$field" :bag="$errors" id-prefix="tipextra" wire:key="tip-field-{{ $field->field_id }}" />
+            @endforeach
         </div>
     </div>
 
@@ -344,6 +365,9 @@ new class extends Component {
                         <th class="px-4 py-3">Tipo</th>
                         <th class="px-4 py-3">Ámbito</th>
                         <th class="px-4 py-3">URL</th>
+                        @foreach ($this->dynamicFields as $field)
+                            <th class="px-4 py-3">{{ $field->label }}</th>
+                        @endforeach
                         <th class="px-4 py-3 text-right">Acciones</th>
                     </tr>
                 </thead>
@@ -380,9 +404,10 @@ new class extends Component {
                             <td class="px-4 py-3 text-slate-600">{{ $book->publication?->scope ?? '—' }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ $book->publication?->url ?? '—' }}</td>
 
-
-
-
+                            {{-- Campos que agregó el Administrador --}}
+                            @foreach ($this->dynamicFields as $field)
+                                <td class="px-4 py-3 text-slate-600">{{ $field->display($book->publication?->extra_attributes[$field->key] ?? null) ?? '—' }}</td>
+                            @endforeach
                             <td class="px-4 py-3 text-right">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" wire:click="edit({{ $book->publication_id }})"
@@ -398,8 +423,7 @@ new class extends Component {
                         </tr>
                     @empty
                         <tr>
-                            {{-- Colspan ajustado a 12 columnas --}}
-                            <td colspan="12"><x-empty-state icon="book-open" message="No hay libros registrados todavía." /></td>
+                            <td colspan="{{ 13 + $this->dynamicFields->count() }}"><x-empty-state icon="book-open" message="No hay libros registrados todavía." /></td>
                         </tr>
                     @endforelse
                 </tbody>

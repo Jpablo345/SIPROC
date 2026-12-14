@@ -80,6 +80,9 @@
                                 @endif
                             </dd>
                         </div>
+                        @foreach ($p->extra_details as $detalle)
+                            <div><dt class="form-label">{{ $detalle['label'] }}</dt><dd class="mt-1 break-words">{{ $detalle['value'] }}</dd></div>
+                        @endforeach
                     </dl>
                 </section>
             @endif
@@ -93,12 +96,15 @@
                         <div><dt class="form-label">Tipo de libro</dt><dd class="mt-1">{{ $libro->bookType?->type_name ?? '—' }}</dd></div>
                         <div><dt class="form-label">Editorial</dt><dd class="mt-1">{{ $libro->editorial ?? '—' }}</dd></div>
                         <div><dt class="form-label">Medio de difusión</dt><dd class="mt-1">{{ $libro->means_of_dissemination ?? '—' }}</dd></div>
+                        @foreach ($p->extra_details as $detalle)
+                            <div><dt class="form-label">{{ $detalle['label'] }}</dt><dd class="mt-1 break-words">{{ $detalle['value'] }}</dd></div>
+                        @endforeach
                     </dl>
                 </section>
             @endif
 
             {{-- Campos del tipo configurable --}}
-            @if ($p->extra_details !== [])
+            @if (! $articulo && ! $libro && $p->extra_details !== [])
                 <section class="card">
                     <h3 class="section-title">Campos de {{ $p->type?->type_name }}</h3>
                     <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">

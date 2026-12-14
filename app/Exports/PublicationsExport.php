@@ -40,7 +40,7 @@ class PublicationsExport implements WithMultipleSheets
         foreach ($groups->types as $group) {
             $title = $this->uniqueTitle($group['name'], $titles);
             $titles[] = Str::lower($title);
-            $sheets[] = new TipoPublicacionSheet($group['publications'], $group['type'], $title);
+            $sheets[] = new TipoPublicacionSheet($group['publications'], $title);
         }
 
         return $sheets;

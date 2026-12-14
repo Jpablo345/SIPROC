@@ -77,15 +77,19 @@
                                         <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Sistema</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-slate-600">{{ $type->is_system ? 'Fijos' : $type->fields_count }}</td>
+                                <td class="px-4 py-3 text-slate-600">{{ $type->is_system ? ($type->fields_count ? "Fijos y {$type->fields_count} más" : 'Fijos') : $type->fields_count }}</td>
                                 <td class="px-4 py-3 text-slate-600">{{ $type->publications_count }}</td>
                                 <td class="px-4 py-3 text-right">
                                     <div class="flex justify-end gap-2">
-                                        @can('update', $type)
+                                        @can('configureFields', $type)
                                             <a href="{{ route('publicaciones.tipos.campos', $type->type_id) }}" wire:navigate
                                                 class="rounded-full bg-siproc-red px-3 py-1 text-xs font-semibold text-white hover:bg-siproc-red-dark">
                                                 Campos
                                             </a>
+                                        @elseif ($type->is_system)
+                                            <span class="text-xs text-slate-400">Tipo del sistema</span>
+                                        @endcan
+                                        @can('update', $type)
                                             <button type="button" wire:click="edit({{ $type->type_id }})"
                                                 class="btn btn-sm btn-outline">
                                                 Editar
@@ -97,9 +101,6 @@
                                                 Eliminar
                                             </button>
                                         @endcan
-                                        @if ($type->is_system)
-                                            <span class="text-xs text-slate-400">Tipo del sistema</span>
-                                        @endif
                                     </div>
                                 </td>
                             </tr>

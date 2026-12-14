@@ -8,7 +8,8 @@ use App\Models\User;
 /**
  * Tipos de publicación: los crean y configuran Docente y Administrador (permiso gestionar-tipos).
  * Un docente solo modifica los tipos que creó; los tipos sin creador solo el Administrador.
- * Articulo y Libro (is_system) no se modifican ni se borran.
+ * Articulo y Libro (is_system) no cambian de nombre ni se borran; sus campos adicionales
+ * solo los configura el Administrador.
  */
 class PublicationTypePolicy
 {
@@ -30,6 +31,14 @@ class PublicationTypePolicy
 
         return $user->can('editar-todos')
             || ($user->can('gestionar-tipos') && $this->isOwner($user, $type));
+    }
+
+    /** Agregar, cambiar o quitar los campos del formulario de un tipo. */
+    public function configureFields(User $user, PublicationType $type): bool
+    {
+        return $type->is_system
+            ? $user->can('editar-todos')
+            : $this->update($user, $type);
     }
 
     public function delete(User $user, PublicationType $type): bool

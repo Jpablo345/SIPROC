@@ -10,7 +10,20 @@ use Illuminate\Support\Collection;
 
 class PublicationSource extends AuditSource
 {
-    use ComparesWithNextRow;
+    private const LABELS = [
+        'title' => 'Título',
+        'type' => 'Tipo',
+        'publication_year' => 'Año',
+        'scope' => 'Ámbito',
+        'country_publication' => 'País',
+        'url' => 'Enlace',
+        'journal' => 'Revista',
+        'doi' => 'DOI',
+        'book_isbn' => 'ISBN',
+        'book_type' => 'Tipo de libro',
+        'editorial' => 'Editorial',
+        'means_of_dissemination' => 'Medio de difusión',
+    ];
 
     public function label(): string
     {
@@ -19,7 +32,7 @@ class PublicationSource extends AuditSource
 
     public function searchPlaceholder(): string
     {
-        return 'Buscar por título';
+        return 'Buscar por título, autor, DOI o ISBN';
     }
 
     public function query(): Builder
@@ -29,22 +42,27 @@ class PublicationSource extends AuditSource
 
     public function search(Builder $query, string $term): void
     {
-        $query->where('title', 'ilike', "%{$term}%");
+        $query->whereRaw(<<<'SQL'
+            concat_ws(' ', title,
+                datos_antes->>'title', datos_antes->>'authors', datos_antes->>'doi', datos_antes->>'book_isbn',
+                datos_despues->>'title', datos_despues->>'authors', datos_despues->>'doi', datos_despues->>'book_isbn') ilike ?
+            SQL, ["%{$term}%"]);
     }
 
     public function entries(Collection $rows, callable $actorName): Collection
     {
-        $current = Publication::whereIn('publication_id', $rows->pluck('publication_id'))->get()->keyBy('publication_id');
-        $next = $this->nextVersions($rows, 'publication_id', $current);
-        $fields = PublicationTypeField::get(['type_id', 'key', 'label']);
+        $current = Publication::with('type')->whereIn('publication_id', $rows->pluck('publication_id'))->get()->keyBy('publication_id');
+        $fields = PublicationTypeField::with('type')->get();
 
-        return $rows->map(function (AudiPublication $row) use ($current, $next, $fields, $actorName) {
+        return $rows->map(function (AudiPublication $row) use ($current, $fields, $actorName) {
             $publication = $current->get($row->publication_id);
-            $after = $row->accion === 'D' ? null : $next->get($row->consecutivo);
-            $old = $this->values($row);
-            $new = $after ? $this->values($after) : [];
-            $unknown = $row->accion === 'U' && ! $after;
-            $changes = $unknown ? [] : $this->diff($old, $new, $this->labels($old + $new, $fields, $publication?->type_id));
+            $before = $row->datos_antes ?? [];
+            $after = $row->datos_despues ?? [];
+            // Un movimiento que solo tocó el artículo, el libro o los autores no trae el tipo.
+            $type = $after['type'] ?? $before['type'] ?? $publication?->type?->type_name;
+            $changes = $row->accion === 'U' && $row->datos_despues === null
+                ? []
+                : $this->changes($before, $after, $fields, $type);
 
             return new AuditEntry(
                 id: $row->consecutivo,
@@ -52,41 +70,33 @@ class PublicationSource extends AuditSource
                 action: $row->accion,
                 actor: $actorName($row->app_user_id),
                 subject: $row->title ?? "Publicación {$row->publication_id}",
-                detail: null,
+                detail: $type,
                 url: $publication ? route('publicaciones.show', $publication) : null,
                 changes: $changes,
-                note: match (true) {
-                    $unknown => self::UNKNOWN,
-                    $row->accion === 'U' && $changes === [] => 'Cambió un dato que esta tabla no guarda: ámbito, país, enlace o tipo.',
-                    default => null,
-                },
+                note: $this->noteFor($row, $changes),
             );
         });
     }
 
-    /** @return array<string, mixed> los campos del tipo quedan como extra.clave */
-    private function values(AudiPublication|Publication $version): array
+    /** Los campos del tipo van entre los datos fijos y los autores. */
+    private function changes(array $before, array $after, Collection $fields, ?string $type): array
     {
-        return [
-            'title' => $version->title,
-            'publication_year' => $version->publication_year,
-            ...collect($version->extra_attributes ?? [])->mapWithKeys(fn (mixed $value, string $key) => ["extra.{$key}" => $value]),
-        ];
-    }
+        $old = $before['extra'] ?? [];
+        $new = $after['extra'] ?? [];
+        $labels = [];
+        $definitions = [];
 
-    private function labels(array $values, Collection $fields, ?int $typeId): array
-    {
-        $labels = ['title' => 'Título', 'publication_year' => 'Año'];
-
-        foreach (array_keys($values) as $name) {
-            if (str_starts_with($name, 'extra.')) {
-                $key = substr($name, 6);
-                // La misma clave puede existir en varios tipos: primero se busca en el de la publicación.
-                $matches = $fields->where('key', $key);
-                $labels[$name] = ($matches->firstWhere('type_id', $typeId) ?? $matches->first())?->label ?? $key;
-            }
+        foreach (array_keys($old + $new) as $key) {
+            // La misma clave puede existir en varios tipos: primero se busca en el de la publicación.
+            $matches = $fields->where('key', $key);
+            $definitions[$key] = $matches->first(fn (PublicationTypeField $field) => $field->type?->type_name === $type) ?? $matches->first();
+            $labels[$key] = $definitions[$key]?->label ?? $key;
         }
 
-        return $labels;
+        return [
+            ...$this->diff($before, $after, self::LABELS),
+            ...$this->diff($old, $new, $labels, fn (string $key, mixed $value) => $definitions[$key]?->display($value) ?? self::text($value)),
+            ...$this->diff($before, $after, ['authors' => 'Autores']),
+        ];
     }
 }

@@ -2,168 +2,26 @@
 
 namespace App\Exports\Sheets;
 
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use Maatwebsite\Excel\Concerns\WithColumnWidths;
-use Maatwebsite\Excel\Concerns\WithTitle;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
-use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
+use App\Models\Publication;
 
-class ArticulosSheet implements FromCollection, WithHeadings, WithMapping, WithStyles, WithColumnWidths, WithTitle
+class ArticulosSheet extends PublicationSheet
 {
-    protected $publications;
-    private int $rowNumber = 0;
-
-    public function __construct($publications)
-    {
-        // Solo artículos
-        $this->publications = $publications->filter(fn($p) => $p->article !== null)->values();
-    }
-
     public function title(): string
     {
         return 'Artículos Científicos';
     }
 
-    public function collection()
-    {
-        return $this->publications;
-    }
-
-    public function headings(): array
+    protected function leadingColumns(): array
     {
         return [
-            'N°',
-            'TÍTULO',
-            'REVISTA',
-            'ISSN',
-            'CATEGORÍA REVISTA',
-            'DOI',
-            'AÑO',
-            'ÁMBITO',
-            'AUTORES',
-            'GRUPO DE INVESTIGACIÓN',
-            'FILIACIÓN INSTITUCIONAL',
-            'PAÍS',
-            'ENLACE',
+            $this->column('TÍTULO', 45, fn (Publication $p) => $p->title),
+            $this->column('REVISTA', 20, fn (Publication $p) => $p->article->journal?->journal_name),
+            $this->column('ISSN', 14, fn (Publication $p) => $p->article->journal_issn),
+            $this->column('CATEGORÍA REVISTA', 22, fn (Publication $p) => $p->article->journal?->category),
+            $this->column('DOI', 25, fn (Publication $p) => $p->article->doi),
+            ...$this->fieldColumns(),
+            $this->column('AÑO', 8, fn (Publication $p) => $p->publication_year),
+            $this->column('ÁMBITO', 15, fn (Publication $p) => $p->scope),
         ];
-    }
-
-    public function map($publication): array
-    {
-        $this->rowNumber++;
-
-        $authors = $publication->researchers
-            ->sortBy(fn($r) => $r->pivot->author_order ?? 999)
-            ->map(fn($r) => trim(implode(' ', array_filter([
-                $r->name_1, $r->name_2, $r->last_name_1, $r->last_name_2,
-            ]))))
-            ->filter()
-            ->implode(' - ');
-
-        $groups = $publication->researchers
-            ->pluck('researchGroup.group_name')
-            ->filter()->unique()->implode(', ');
-
-        $institutions = $publication->researchers
-            ->pluck('researchGroup.institution.institution_name')
-            ->filter()->unique()->implode(', ');
-
-        return [
-            $this->rowNumber,
-            $publication->title,
-            $publication->article->journal?->journal_name ?? '—',
-            $publication->article->journal_issn ?? '—',
-            $publication->article->journal?->category ?? '—',
-            $publication->article->doi ?? '—',
-            $publication->publication_year ?? '—',
-            $publication->scope ?? '—',
-            $authors ?: '—',
-            $groups ?: '—',
-            $institutions ?: '—',
-            $publication->country_publication ?? '—',
-            $publication->url ?? '—',
-        ];
-    }
-
-    public function columnWidths(): array
-    {
-        return [
-            'A' => 6,
-            'B' => 45,
-            'C' => 20,
-            'D' => 14,
-            'E' => 22,
-            'F' => 25,
-            'G' => 8,
-            'H' => 15,
-            'I' => 40,
-            'J' => 28,
-            'K' => 28,
-            'L' => 15,
-            'M' => 35,
-        ];
-    }
-
-    public function styles(Worksheet $sheet)
-    {
-        $lastCol  = 'M';
-        $totalRows = $this->publications->count() + 1;
-
-        // Cabecera
-        $sheet->getStyle("A1:{$lastCol}1")->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'name' => 'Arial',
-                'size' => 10,
-            ],
-            'alignment' => [
-                'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical'   => Alignment::VERTICAL_CENTER,
-                'wrapText'   => true,
-            ],
-            'fill' => [
-                'fillType'   => Fill::FILL_SOLID,
-                'startColor' => ['argb' => 'FFE6E6E6'],
-            ],
-        ]);
-        $sheet->getRowDimension(1)->setRowHeight(30);
-
-        if ($totalRows > 1) {
-            $sheet->getStyle("A2:{$lastCol}{$totalRows}")->applyFromArray([
-                'font'      => ['name' => 'Arial', 'size' => 10],
-                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
-            ]);
-
-            foreach (['A', 'D', 'E', 'G', 'H'] as $col) {
-                $sheet->getStyle("{$col}2:{$col}{$totalRows}")
-                    ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            }
-
-            // Enlace en azul
-            $sheet->getStyle("M2:M{$totalRows}")->applyFromArray([
-                'font' => ['color' => ['argb' => 'FF0563C1'], 'underline' => true],
-            ]);
-
-            for ($row = 2; $row <= $totalRows; $row++) {
-                $sheet->getRowDimension($row)->setRowHeight(55);
-            }
-        }
-
-        // Bordes
-        $sheet->getStyle("A1:{$lastCol}{$totalRows}")->applyFromArray([
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => Border::BORDER_THIN,
-                    'color'       => ['argb' => 'FF000000'],
-                ],
-            ],
-        ]);
-
-        $sheet->setShowGridLines(true);
     }
 }

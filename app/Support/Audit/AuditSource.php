@@ -3,6 +3,7 @@
 namespace App\Support\Audit;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -11,8 +12,10 @@ use Illuminate\Support\Collection;
  */
 abstract class AuditSource
 {
-    /** El registro ya no existe y no quedó un movimiento posterior con el que comparar. */
-    protected const UNKNOWN = 'El registro ya no existe, así que no se conoce el valor nuevo.';
+    /** Movimientos de antes de 2026-12-15, cuando la auditoría guardaba menos datos. */
+    private const UNKNOWN = 'El registro ya no existe, así que no se conoce el valor nuevo.';
+
+    private const NOT_RECORDED = 'Es un movimiento antiguo: la auditoría no guardaba todavía el dato que cambió.';
 
     /** Nombre de la pestaña. */
     abstract public function label(): string;
@@ -55,6 +58,21 @@ abstract class AuditSource
         }
 
         return $changes;
+    }
+
+    /**
+     * Aclaración para los movimientos antiguos que no tienen qué mostrar.
+     *
+     * @param  list<array{label: string, before: ?string, after: ?string}>  $changes
+     */
+    protected function noteFor(Model $row, array $changes): ?string
+    {
+        return match (true) {
+            $row->accion !== 'U' => null,
+            $row->datos_despues === null => self::UNKNOWN,
+            $changes === [] => self::NOT_RECORDED,
+            default => null,
+        };
     }
 
     public static function text(mixed $value): ?string

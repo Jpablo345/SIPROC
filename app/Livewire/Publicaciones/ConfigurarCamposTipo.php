@@ -32,7 +32,7 @@ class ConfigurarCamposTipo extends Component
 
     public function mount(PublicationType $type): void
     {
-        abort_unless(Gate::allows('update', $type), 403);
+        abort_unless(Gate::allows('configureFields', $type), 403);
 
         $this->typeId = $type->type_id;
     }
@@ -268,6 +268,6 @@ class ConfigurarCamposTipo extends Component
 
     private function authorizeType(): void
     {
-        $this->authorize('update', $this->type);
+        $this->authorize('configureFields', $this->type);
     }
 }

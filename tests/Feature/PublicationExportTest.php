@@ -5,14 +5,18 @@ namespace Tests\Feature;
 use App\Exports\PublicationsExport;
 use App\Models\Article;
 use App\Models\Book;
+use App\Models\Institution;
 use App\Models\Publication;
 use App\Models\PublicationType;
+use App\Models\Researcher;
+use App\Models\ResearchGroup;
 use App\Queries\Publicaciones\PublicationIndexQuery;
 use App\Support\PublicationsByType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Excel as Format;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\TestCase;
@@ -80,6 +84,53 @@ class PublicationExportTest extends TestCase
         $publication->update(['extra_attributes' => ['director' => 'Marta Ruiz', 'viejo' => 'dato']]);
 
         $this->assertContains('CAMPO VIEJO', $this->excel()->getSheetByName('Tesis')->toArray()[0]);
+    }
+
+    public function test_each_author_has_a_row_and_shared_data_is_merged(): void
+    {
+        $ufpso = Institution::factory()->create(['institution_name' => 'UFPSO']);
+        $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
+        $gityd = ResearchGroup::factory()->create(['group_name' => 'GITYD', 'institution_id' => $ufpso->institution_id]);
+        $gruti = ResearchGroup::factory()->create(['group_name' => 'GRUTI', 'institution_id' => $ufpso->institution_id]);
+        $other = ResearchGroup::factory()->create(['group_name' => 'Otro', 'institution_id' => $uptc->institution_id]);
+        $type = $this->typeWithField('Articulo', 'indexacion', 'Indexación');
+
+        $article = Article::factory()->create();
+        $article->publication->update(['title' => '=1+1', 'type_id' => $type->type_id, 'extra_attributes' => ['indexacion' => 'Indexado']]);
+        foreach ([$gityd, $gityd, $gruti, $other] as $i => $group) {
+            $author = Researcher::factory()->create(['name_1' => "Autor{$i}", 'name_2' => null, 'last_name_1' => 'Uno', 'last_name_2' => null, 'cod_minciencias' => $group->cod_minciencias]);
+            $article->publication->researchers()->attach($author->researcher_id, ['author_order' => $i + 1]);
+        }
+        Article::factory()->create(); // sin autores: una sola fila
+
+        $sheet = $this->excel()->getSheetByName('Artículos Científicos');
+        $headings = $sheet->rangeToArray('A1:N1')[0];
+        $this->assertSame(['AUTORES', 'GRUPO DE INVESTIGACIÓN', 'FILIACIÓN INSTITUCIONAL'], array_slice($headings, 9, 3));
+        $this->assertSame('INDEXACIÓN', $headings[6]);
+        $this->assertSame(6, $sheet->getHighestRow());
+
+        $first = $sheet->getCell('B2')->getValue() === '=1+1' ? 2 : 3;
+        $last = $first + 3;
+        $this->assertSame('Autor0 Uno', $sheet->getCell("J{$first}")->getValue());
+        $this->assertSame('Autor3 Uno', $sheet->getCell("J{$last}")->getValue());
+        $this->assertSame('Indexado', $sheet->getCell("G{$first}")->getValue());
+
+        $merged = array_keys($sheet->getMergeCells());
+        $this->assertContains("B{$first}:B{$last}", $merged);
+        $this->assertContains("K{$first}:K".($first + 1), $merged);
+        $this->assertContains("L{$first}:L".($first + 2), $merged);
+        $this->assertNotContains("J{$first}:J{$last}", $merged);
+        $this->assertSame('A1:N6', $sheet->getAutoFilter()->getRange());
+    }
+
+    public function test_numbers_written_as_text_stay_as_text(): void
+    {
+        Book::factory()->create(['book_isbn' => '9789587654321']);
+
+        $cell = $this->excel()->getSheetByName('Libros de Investigación')->getCell('C2');
+
+        $this->assertSame(DataType::TYPE_STRING, $cell->getDataType());
+        $this->assertSame('9789587654321', $cell->getValue());
     }
 
     public function test_pdf_has_one_section_per_type(): void

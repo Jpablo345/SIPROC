@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Campos dinámicos del tipo elegido en un formulario de publicación.
- * El componente que lo usa debe tener la propiedad pública $type_id.
+ * Usa la propiedad $type_id del componente; si el tipo es fijo, se redefine dynamicTypeId().
  */
 trait HandlesDynamicFields
 {
@@ -20,7 +20,7 @@ trait HandlesDynamicFields
     private ?PublicationType $dynamicType = null;
 
     /**
-     * Campos activos del tipo elegido. Vacío si no hay tipo o si es Articulo/Libro.
+     * Campos activos del tipo elegido. En Articulo y Libro son los que agregó el Administrador.
      *
      * @return Collection<int, PublicationTypeField>
      */
@@ -59,9 +59,14 @@ trait HandlesDynamicFields
         return $type ? FieldValues::forStorage($type->fields, $this->extra, $existing ?? []) : null;
     }
 
+    protected function dynamicTypeId(): ?int
+    {
+        return $this->type_id ? (int) $this->type_id : null;
+    }
+
     private function selectedDynamicType(): ?PublicationType
     {
-        $typeId = $this->type_id ? (int) $this->type_id : null;
+        $typeId = $this->dynamicTypeId();
 
         if (! $typeId) {
             return null;
@@ -71,6 +76,6 @@ trait HandlesDynamicFields
             $this->dynamicType = PublicationType::with('fields')->find($typeId);
         }
 
-        return $this->dynamicType && ! $this->dynamicType->is_system ? $this->dynamicType : null;
+        return $this->dynamicType;
     }
 }
