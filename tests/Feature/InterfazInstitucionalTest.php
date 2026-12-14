@@ -163,7 +163,7 @@ class InterfazInstitucionalTest extends TestCase
             ->assertSee('Panel general')
             ->assertSee('Pendientes antes de reportar')
             ->assertViewHas('pendientes', fn ($p) => $p->contains(fn ($item) => $item['clave'] === 'sin_enlace'
-                && $item['ejemplos']->contains('url', route('publicaciones.show', $this->publicacion))));
+                && $item['ejemplos']->contains('url', route('publicaciones.show', $this->publicacion, false))));
     }
 
     public function test_dashboard_shows_each_group_with_its_production(): void

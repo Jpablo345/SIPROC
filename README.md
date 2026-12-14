@@ -112,3 +112,11 @@ Solo el rol Administrador ve la sección "Administración" del menú.
 ## Exportaciones
 
 El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes.
+
+Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Los tipos sin publicaciones no aparecen. El reparto está en `App\Support\PublicationsByType`.
+
+## Caché y búsqueda
+
+Los datos del dashboard se guardan en caché (`App\Support\DashboardCache`) y se recalculan cuando la aplicación escribe en alguna de sus tablas. Si cambias datos directamente en PostgreSQL, el dashboard puede tardar hasta 5 minutos en mostrarlos; `php artisan cache:clear` lo actualiza enseguida.
+
+La búsqueda de publicaciones usa índices de la extensión `pg_trgm`, que viene con PostgreSQL y la activa la migración.

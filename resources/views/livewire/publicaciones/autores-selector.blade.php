@@ -6,7 +6,7 @@
                 <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">Autores</h4>
                 <p class="text-xs text-slate-500">Busca por nombre o documento.</p>
             </div>
-            <button type="button" x-on:click="$dispatch('open-modal', 'crear-investigador-modal')"
+            <button type="button" x-on:click="$dispatch('open-modal', 'crear-investigador-modal'); $wire.abrirModal()"
                 class="btn btn-outline">
                 + Crear investigador
             </button>
@@ -65,8 +65,12 @@
                     class="text-sm text-siproc-red">Cerrar</button>
             </div>
 
-            <x-researcher-form-fields :form="$researcherForm" :groups="$this->groups"
-                :institutions="$this->institutions" :bag="$errors" id-prefix="aut" />
+            @if ($showResearcherForm)
+                <x-researcher-form-fields :form="$researcherForm" :groups="$this->groups"
+                    :institutions="$this->institutions" :bag="$errors" id-prefix="aut" />
+            @else
+                <div class="flex items-center gap-2 py-10 text-sm text-slate-500"><x-spinner /> Cargando formulario…</div>
+            @endif
 
             <div class="mt-6 flex justify-end gap-2">
                 <button type="button" x-on:click="$dispatch('close-modal', 'crear-investigador-modal')"

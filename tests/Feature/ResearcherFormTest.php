@@ -114,7 +114,10 @@ class ResearcherFormTest extends TestCase
     public function test_the_modal_fields_are_rendered_in_every_component(): void
     {
         foreach ([AutoresSelector::class, FormularioPublicacion::class] as $component) {
-            Livewire::test($component)->assertSeeHtml('wire:model="researcherForm.name_1"');
+            Livewire::test($component)
+                ->assertDontSeeHtml('wire:model="researcherForm.name_1"')
+                ->call('abrirModal')
+                ->assertSeeHtml('wire:model="researcherForm.name_1"');
         }
 
         Livewire::test(ConferencistaSelector::class)

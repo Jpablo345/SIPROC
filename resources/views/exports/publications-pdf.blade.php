@@ -69,6 +69,11 @@
             vertical-align: top;
         }
 
+        /* Una sección corta pasa completa a la página siguiente en lugar de separar el título de sus filas. */
+        .keep-together {
+            page-break-inside: avoid;
+        }
+
         .table-container {
             margin-top: 5px;
             margin-bottom: 20px;
@@ -97,24 +102,24 @@
     </div>
     <div class="subtitle">
         Reporte generado el {{ now()->format('d/m/Y \a \l\a\s H:i:s') }} |
-        Total de publicaciones: {{ $publications->count() }} |
-        Artículos: {{ $publications->filter(fn($p) => $p->article)->count() }} |
-        Libros: {{ $publications->filter(fn($p) => $p->book)->count() }} |
-        Tipos configurables: {{ $publications->filter(fn($p) => ! $p->article && ! $p->book && $p->type && ! $p->type->is_system)->count() }}
+        Total de publicaciones: {{ $publications->count() }}
+        @foreach($byType->totals() as $group)
+            | {{ $group['name'] }}: {{ $group['total'] }}
+        @endforeach
     </div>
 
     {{-- ═══════════════════════════════════════════════════════════════════
     TABLA DE ARTÍCULOS CIENTÍFICOS
     ═══════════════════════════════════════════════════════════════════ --}}
     @php
-        $articles = $publications->filter(fn($p) => $p->article !== null)->values();
-        $books = $publications->filter(fn($p) => $p->book !== null)->values();
-        $configurables = $publications->filter(fn($p) => $p->article === null && $p->book === null && $p->type && ! $p->type->is_system)->values();
+        $articles = $byType->articles;
+        $books = $byType->books;
     @endphp
 
     @if($articles->count() > 0)
+        <div @class(['keep-together' => $articles->count() <= 10])>
         <div class="section-title">ARTÍCULOS CIENTÍFICOS</div>
-        <div class="section-stats">Total: {{ $articles->count() }} artículos</div>
+        <div class="section-stats">Total: {{ $articles->count() }} {{ $articles->count() === 1 ? 'artículo' : 'artículos' }}</div>
 
         <div class="table-container">
             {{-- Tablas de 40 filas: DomPDF guarda en memoria el mapa completo de cada tabla. --}}
@@ -176,14 +181,16 @@
             </table>
             @endforeach
         </div>
+        </div>
     @endif
 
     {{-- ═══════════════════════════════════════════════════════════════════
     TABLA DE LIBROS DE INVESTIGACIÓN
     ═══════════════════════════════════════════════════════════════════ --}}
     @if($books->count() > 0)
+        <div @class(['keep-together' => $books->count() <= 10])>
         <div class="section-title">LIBROS DE INVESTIGACIÓN</div>
-        <div class="section-stats">Total: {{ $books->count() }} libros</div>
+        <div class="section-stats">Total: {{ $books->count() }} {{ $books->count() === 1 ? 'libro' : 'libros' }}</div>
 
         <div class="table-container">
             {{-- Tablas de 40 filas: DomPDF guarda en memoria el mapa completo de cada tabla. --}}
@@ -245,29 +252,30 @@
             </table>
             @endforeach
         </div>
+        </div>
     @endif
 
     {{-- ═══════════════════════════════════════════════════════════════════
-    TABLA DE TIPOS CONFIGURABLES (campos dinámicos en "Detalles")
+    UNA TABLA POR CADA TIPO CREADO POR LOS USUARIOS (sus campos van en "Detalles")
     ═══════════════════════════════════════════════════════════════════ --}}
-    @if($configurables->count() > 0)
-        <div class="section-title">TIPOS CONFIGURABLES</div>
-        <div class="section-stats">Total: {{ $configurables->count() }} publicaciones</div>
+    @foreach($byType->types as $group)
+        <div @class(['keep-together' => $group['publications']->count() <= 10])>
+        <div class="section-title">{{ mb_strtoupper($group['name']) }}</div>
+        <div class="section-stats">Total: {{ $group['publications']->count() }} {{ $group['publications']->count() === 1 ? 'publicación' : 'publicaciones' }}</div>
 
         <div class="table-container">
             {{-- Tablas de 40 filas: DomPDF guarda en memoria el mapa completo de cada tabla. --}}
-            @foreach($configurables->chunk(40) as $chunk)
+            @foreach($group['publications']->chunk(40) as $chunk)
             <table>
                 <thead>
                     <tr>
                         <th style="width: 4%">#</th>
-                        <th style="width: 24%">Título</th>
-                        <th style="width: 10%">Tipo</th>
+                        <th style="width: 28%">Título</th>
                         <th style="width: 6%">Año</th>
                         <th style="width: 8%">Ámbito</th>
                         <th style="width: 16%">Autores</th>
                         <th style="width: 10%">Grupo Inv.</th>
-                        <th style="width: 22%">Detalles</th>
+                        <th style="width: 28%">Detalles</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -285,7 +293,6 @@
                                     <div class="extra-info">Enlace: {{ Str::limit($publication->url, 35) }}</div>
                                 @endif
                             </td>
-                            <td>{{ $publication->type->type_name }}</td>
                             <td style="text-align: center">{{ $publication->publication_year ?? '—' }}</td>
                             <td style="text-align: center">{{ $publication->scope ?? '—' }}</td>
                             <td>{{ Str::limit($authorsList ?: '—', 45) }}</td>
@@ -303,7 +310,8 @@
             </table>
             @endforeach
         </div>
-    @endif
+        </div>
+    @endforeach
 
     @if($publications->isEmpty())
         <div style="text-align: center; padding: 40px; color: #999;">

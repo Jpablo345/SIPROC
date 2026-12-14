@@ -2,9 +2,8 @@
 
 namespace App\Livewire\Eventos;
 
+use App\Livewire\Concerns\HasResearcherCatalogs;
 use App\Livewire\Forms\ResearcherForm;
-use App\Models\Institution;
-use App\Models\ResearchGroup;
 use App\Models\Researcher;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
@@ -12,6 +11,8 @@ use Livewire\Component;
 
 class ConferencistaSelector extends Component
 {
+    use HasResearcherCatalogs;
+
     public string $speakerSearch = '';
     public array $speakerResults = [];
 
@@ -84,18 +85,6 @@ class ConferencistaSelector extends Component
         $this->agregar($researcher->researcher_id);
 
         $this->showResearcherModal = false;
-    }
-
-    // ─── Helpers ─────────────────────────────────────────────────────────────
-
-    public function getGroupsProperty()
-    {
-        return ResearchGroup::orderBy('group_name')->get(['cod_minciencias', 'group_name']);
-    }
-
-    public function getInstitutionsProperty()
-    {
-        return Institution::orderBy('institution_name')->get(['institution_id', 'institution_name']);
     }
 
     public function render()

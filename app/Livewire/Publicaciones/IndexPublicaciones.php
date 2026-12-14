@@ -6,6 +6,7 @@ use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
 use App\Queries\Publicaciones\PublicationIndexQuery;
+use App\Support\PublicationsByType;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
@@ -159,9 +160,8 @@ class IndexPublicaciones extends Component
         $this->authorize('viewAny', Publication::class);
 
         $publications = $this->getPublicationsQueryProperty()->get();
-        $singleType = $this->filterType ? PublicationType::with('fields')->find((int) $this->filterType) : null;
 
-        return Excel::download(new PublicationsExport($publications, $singleType), 'publicaciones_filtradas.xlsx');
+        return Excel::download(new PublicationsExport($publications), 'publicaciones_filtradas.xlsx');
     }
 
     // Exportación a PDF
@@ -184,7 +184,10 @@ class IndexPublicaciones extends Component
 
         $publications = $query->get();
 
-        $pdf = Pdf::loadView('exports.publications-pdf', compact('publications'))
+        $pdf = Pdf::loadView('exports.publications-pdf', [
+            'publications' => $publications,
+            'byType' => PublicationsByType::from($publications),
+        ])
             ->setPaper('a4', 'landscape');
 
         return response()->streamDownload(function () use ($pdf) {
