@@ -8,6 +8,7 @@ use App\Models\PublicationType;
 use App\Models\ResearchGroup;
 use App\Models\Researcher;
 use App\Models\User;
+use App\Support\DashboardCache;
 use App\Support\Quartile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -47,7 +48,6 @@ class Dashboard extends Component
     public function mount(): void
     {
         $this->validarFiltros();
-        $this->productionByType = $this->loadProductionByType();
     }
 
     public function updatedGroup(): void
@@ -67,19 +67,26 @@ class Dashboard extends Component
 
     public function render()
     {
-        $this->productionByType = $this->loadProductionByType();
         $grupos = ResearchGroup::orderBy('group_name')->get(['cod_minciencias', 'group_name', 'group_classification']);
 
-        return view('livewire.dashboard', [
-            'alcance' => $this->alcance($grupos),
+        // Los datos son iguales para todos los usuarios: solo dependen de los filtros.
+        $datos = DashboardCache::remember($this->year, $this->group, fn () => [
+            'produccionPorTipo' => $this->loadProductionByType(),
             'indicadores' => $this->indicadores(),
             'pendientes' => $this->pendientes(),
             'tablaGrupos' => $this->tablaGrupos($grupos),
             'graficaAnios' => $this->graficaAnios(),
             'cuartiles' => $this->cuartiles(),
-            'tipos' => collect($this->productionByType)->where('count', '>', 0)->values(),
             'registrosDelMes' => $this->registrosDelMes(),
             'anios' => $this->aniosDisponibles(),
+        ]);
+
+        $this->productionByType = $datos['produccionPorTipo'];
+
+        return view('livewire.dashboard', [
+            ...$datos,
+            'alcance' => $this->alcance($grupos),
+            'tipos' => collect($this->productionByType)->where('count', '>', 0)->values(),
             'grupos' => $grupos,
         ])->layout('layouts.app');
     }
@@ -275,9 +282,10 @@ class Dashboard extends Component
                         ->latest($consulta->getModel()->getTable().'.created_at')
                         ->limit(self::EJEMPLOS)
                         ->get()
+                        // Rutas sin dominio: el resultado queda en caché y sirve para cualquier dirección del sitio.
                         ->map(fn ($m) => $esInvestigador
-                            ? ['texto' => $m->full_name, 'url' => route('investigadores.show', $m->researcher_id)]
-                            : ['texto' => $m->title, 'url' => route('publicaciones.show', $m->publication_id)]),
+                            ? ['texto' => $m->full_name, 'url' => route('investigadores.show', $m->researcher_id, false)]
+                            : ['texto' => $m->title, 'url' => route('publicaciones.show', $m->publication_id, false)]),
                 ];
             })
             ->filter()

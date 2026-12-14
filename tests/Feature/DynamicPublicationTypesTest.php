@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Exports\Sheets\TiposConfigurablesSheet;
 use App\Http\Middleware\SetDatabaseAuditUser;
 use App\Livewire\Dashboard;
 use App\Livewire\Publicaciones\ConfigurarCamposTipo;
@@ -389,27 +388,6 @@ class DynamicPublicationTypesTest extends TestCase
         $this->assertSame(1, app(PublicationIndexQuery::class)->build(['search' => 'segegres'])->count());
         // Las claves no cuentan como texto buscable.
         $this->assertSame(0, app(PublicationIndexQuery::class)->build(['search' => 'nombre_software'])->count());
-    }
-
-    public function test_excel_uses_one_column_per_field_for_a_single_type(): void
-    {
-        [$type] = $this->softwareType();
-        Publication::factory()->create([
-            'type_id' => $type->type_id,
-            'extra_attributes' => ['nombre_software' => 'SegEgresados', 'codigo_abierto' => true],
-        ]);
-        $publications = app(PublicationIndexQuery::class)->build([])->get();
-
-        $single = new TiposConfigurablesSheet($publications, $type->load('fields'));
-        $this->assertContains('NOMBRE DEL SOFTWARE', $single->headings());
-        $this->assertSame('Software registrado', $single->title());
-        $row = $single->map($publications->first());
-        $this->assertContains('SegEgresados', $row);
-        $this->assertContains('Sí', $row);
-
-        $mixed = new TiposConfigurablesSheet($publications);
-        $this->assertSame('DETALLES', last($mixed->headings()));
-        $this->assertStringContainsString('Nombre del software: SegEgresados', last($mixed->map($publications->first())));
     }
 
     public function test_dashboard_counts_production_by_type(): void

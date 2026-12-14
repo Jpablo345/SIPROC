@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use App\Policies\OwnedRecordPolicy;
 use App\Policies\PublicationTypePolicy;
 use App\Policies\UserPolicy;
+use App\Support\DashboardCache;
 use App\Models\{
     Publication,
     Event,
@@ -52,6 +53,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(PublicationType::class, PublicationTypePolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+
+        DashboardCache::invalidateOnWrites();
 
         on('exception', function ($target, $e, $stopPropagation) {
             if ($e instanceof AuthorizationException && $target instanceof Component) {

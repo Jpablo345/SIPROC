@@ -71,7 +71,7 @@
                 <select id="type_id" wire:model.live="type_id"
                     class="mt-2 block w-full field">
                     <option value="">Selecciona un tipo</option>
-                    @foreach ($types as $type)
+                    @foreach ($this->types as $type)
                         <option value="{{ $type->type_id }}">{{ $type->type_name }}</option>
                     @endforeach
                 </select>
@@ -133,7 +133,7 @@
                     <select id="book_type_id" wire:model.defer="book_type_id"
                         class="mt-2 block w-full field">
                         <option value="">Selecciona un tipo</option>
-                        @foreach ($bookTypes as $bookType)
+                        @foreach ($this->bookTypes as $bookType)
                             <option value="{{ $bookType->book_type_id }}">{{ $bookType->type_name }}</option>
                         @endforeach
                     </select>
@@ -178,7 +178,7 @@
                 <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">Autores</h4>
                 <p class="text-xs text-slate-500">Busca por nombre o documento.</p>
             </div>
-            <button type="button" x-on:click="$dispatch('open-modal', 'crear-investigador')"
+            <button type="button" x-on:click="$dispatch('open-modal', 'crear-investigador'); $wire.abrirModal()"
                 class="btn btn-outline">
                 + Crear investigador
             </button>
@@ -236,8 +236,12 @@
                     class="text-sm text-siproc-red">Cerrar</button>
             </div>
 
-            <x-researcher-form-fields :form="$researcherForm" :groups="$groups" :institutions="$institutions"
-                :bag="$errors" id-prefix="pub" />
+            @if ($showResearcherForm)
+                <x-researcher-form-fields :form="$researcherForm" :groups="$this->groups" :institutions="$this->institutions"
+                    :bag="$errors" id-prefix="pub" />
+            @else
+                <div class="flex items-center gap-2 py-10 text-sm text-slate-500"><x-spinner /> Cargando formulario…</div>
+            @endif
 
             <div class="mt-6 flex justify-end gap-2">
                 <button type="button" x-on:click="$dispatch('close-modal', 'crear-investigador')"

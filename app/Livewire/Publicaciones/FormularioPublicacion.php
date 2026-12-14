@@ -4,22 +4,23 @@ namespace App\Livewire\Publicaciones;
 
 use App\Actions\Publicaciones\SavePublicationAction;
 use App\Livewire\Concerns\HandlesDynamicFields;
+use App\Livewire\Concerns\HasResearcherCatalogs;
 use App\Livewire\Concerns\SearchesJournals;
 use App\Livewire\Concerns\ValidatesPublication;
 use App\Livewire\Forms\ResearcherForm;
 use App\Models\BookType;
-use App\Models\Institution;
 use App\Models\Journal;
 use App\Models\Publication;
 use App\Models\PublicationType;
-use App\Models\ResearchGroup;
 use App\Models\Researcher;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class FormularioPublicacion extends Component
 {
-    use ValidatesPublication, HandlesDynamicFields, SearchesJournals;
+    use ValidatesPublication, HandlesDynamicFields, HasResearcherCatalogs, SearchesJournals;
 
     public ?int $publicationId = null;
 
@@ -50,6 +51,7 @@ class FormularioPublicacion extends Component
 
     // Modal "crear investigador"
     public ResearcherForm $researcherForm;
+    public bool $showResearcherForm = false;
 
     public function mount(?int $publicationId = null): void
     {
@@ -133,7 +135,7 @@ class FormularioPublicacion extends Component
     {
         $this->researcherForm->reset();
         $this->researcherForm->resetValidation();
-        $this->dispatch('open-modal', name: 'crear-investigador');
+        $this->showResearcherForm = true;
     }
 
     public function crearYSeleccionar(): void
@@ -142,7 +144,8 @@ class FormularioPublicacion extends Component
 
         $this->agregarAutor((string) $researcher->researcher_id);
 
-        $this->dispatch('close-modal', name: 'crear-investigador');
+        $this->showResearcherForm = false;
+        $this->dispatch('close-modal', 'crear-investigador');
     }
 
     public function guardar(): void
@@ -283,12 +286,20 @@ class FormularioPublicacion extends Component
 
     public function render()
     {
-        return view('livewire.publicaciones.formulario-publicacion', [
-            'types' => PublicationType::orderBy('type_name')->get(['type_id', 'type_name']),
-            'bookTypes' => BookType::orderBy('type_name')->get(['book_type_id', 'type_name']),
-            'groups' => ResearchGroup::orderBy('group_name')->get(['cod_minciencias', 'group_name']),
-            'institutions' => Institution::orderBy('institution_name')->get(['institution_id', 'institution_name']),
-        ]);
+        return view('livewire.publicaciones.formulario-publicacion');
+    }
+
+    #[Computed]
+    public function types(): Collection
+    {
+        return PublicationType::orderBy('type_name')->get(['type_id', 'type_name']);
+    }
+
+    /** Solo se consulta cuando el tipo elegido es Libro, que es cuando la vista muestra la lista. */
+    #[Computed]
+    public function bookTypes(): Collection
+    {
+        return BookType::orderBy('type_name')->get(['book_type_id', 'type_name']);
     }
 
     private function resolveTypeIds(): void

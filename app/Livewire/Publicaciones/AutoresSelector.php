@@ -2,16 +2,16 @@
 
 namespace App\Livewire\Publicaciones;
 
+use App\Livewire\Concerns\HasResearcherCatalogs;
 use App\Livewire\Forms\ResearcherForm;
-use App\Models\Institution;
-use App\Models\ResearchGroup;
 use App\Models\Researcher;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
 
 class AutoresSelector extends Component
 {
+    use HasResearcherCatalogs;
+
     // #[Modelable] permite que el padre use wire:model="selectedAuthors"
     #[Modelable]
     public array $selectedAuthors = [];
@@ -22,6 +22,7 @@ class AutoresSelector extends Component
 
     // Modal "crear investigador"
     public ResearcherForm $researcherForm;
+    public bool $showResearcherForm = false;
 
     public function updatedAuthorSearch(): void
     {
@@ -74,25 +75,21 @@ class AutoresSelector extends Component
         $this->selectedAuthors = array_values($this->selectedAuthors);
     }
 
+    public function abrirModal(): void
+    {
+        $this->researcherForm->reset();
+        $this->researcherForm->resetValidation();
+        $this->showResearcherForm = true;
+    }
+
     public function crearYSeleccionar(): void
     {
         $researcher = $this->researcherForm->store();
 
         $this->agregarAutor((string) $researcher->researcher_id);
 
+        $this->showResearcherForm = false;
         $this->dispatch('close-modal', 'crear-investigador-modal');
-    }
-
-    #[Computed]
-    public function groups()
-    {
-        return ResearchGroup::orderBy('group_name')->get(['cod_minciencias', 'group_name']);
-    }
-
-    #[Computed]
-    public function institutions()
-    {
-        return Institution::orderBy('institution_name')->get(['institution_id', 'institution_name']);
     }
 
     public function render()
