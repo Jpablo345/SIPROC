@@ -15,6 +15,7 @@ class FichaPublicacion extends Component
         $this->publication = $publication->load([
             'type.fields',
             'researchers.researchGroup.institution',
+            'researchers.institution',
             'article.journal',
             'book.bookType',
             'creator:id,name',

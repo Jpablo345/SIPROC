@@ -49,7 +49,7 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
 
     private int $lastRow = 1;
 
-    /** @param  Collection<int, Publication>  $publications  Con researchers.researchGroup.institution y type.fields cargados. */
+    /** @param  Collection<int, Publication>  $publications  Con researchers.institution, researchers.researchGroup.institution y type.fields cargados. */
     public function __construct(protected Collection $publications)
     {
         $this->setNumericConversion(false);
@@ -186,7 +186,7 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
             ->map(fn ($author) => [
                 $author->full_name ?: self::EMPTY,
                 $author->researchGroup?->group_name ?? self::EMPTY,
-                $author->researchGroup?->institution?->institution_name ?? self::EMPTY,
+                $author->affiliation ?? self::EMPTY,
             ])
             ->values()
             ->all() ?: [[self::EMPTY, self::EMPTY, self::EMPTY]];

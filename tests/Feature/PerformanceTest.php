@@ -100,7 +100,7 @@ class PerformanceTest extends TestCase
 
         $modal = $this->queriesOf(fn () => $form->call('abrirModal')->assertSee('Grupo de prueba'));
         $this->assertNotEmpty($this->selectsFrom('research_group', $modal));
-        $this->assertEmpty($this->selectsFrom('institution', $modal));
+        $this->assertCount(1, $this->selectsFrom('institution', $modal));
 
         $form->set('type_id', $book->type_id)->assertSee('Tipo de libro');
     }

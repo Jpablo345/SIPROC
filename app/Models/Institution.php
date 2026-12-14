@@ -28,6 +28,11 @@ class Institution extends Model
         return $this->hasMany(ResearchGroup::class, 'institution_id', 'institution_id');
     }
 
+    public function researchers(): HasMany
+    {
+        return $this->hasMany(Researcher::class, 'institution_id', 'institution_id');
+    }
+
     public function hostEvents(): HasMany
     {
         return $this->hasMany(Event::class, 'host_institution_id', 'institution_id');

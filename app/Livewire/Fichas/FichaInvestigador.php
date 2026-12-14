@@ -17,6 +17,7 @@ class FichaInvestigador extends Component
     {
         $this->researcher = $researcher->load([
             'researchGroup.institution',
+            'institution',
             'publications' => fn ($q) => $q->with(['type:type_id,type_name', 'article.journal:journal_issn,journal_name,category'])
                 ->orderByDesc('publication_year')
                 ->orderByDesc('publication.publication_id'),

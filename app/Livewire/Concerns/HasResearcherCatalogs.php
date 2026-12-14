@@ -9,7 +9,7 @@ use Livewire\Attributes\Computed;
 
 /**
  * Catálogos del formulario "crear investigador" (ResearcherForm).
- * Cada uno se consulta solo si el modal está abierto y su lista está a la vista.
+ * Solo se consultan con el modal abierto, que es cuando la vista los pide.
  * El componente que lo usa debe tener la propiedad pública $researcherForm.
  */
 trait HasResearcherCatalogs
@@ -25,8 +25,6 @@ trait HasResearcherCatalogs
     #[Computed]
     public function institutions(): Collection
     {
-        return $this->researcherForm->create_group && ! $this->researcherForm->create_institution
-            ? Institution::orderBy('institution_name')->get(['institution_id', 'institution_name'])
-            : collect();
+        return Institution::orderBy('institution_name')->get(['institution_id', 'institution_name']);
     }
 }

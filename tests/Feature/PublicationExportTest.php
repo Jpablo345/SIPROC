@@ -92,13 +92,13 @@ class PublicationExportTest extends TestCase
         $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
         $gityd = ResearchGroup::factory()->create(['group_name' => 'GITYD', 'institution_id' => $ufpso->institution_id]);
         $gruti = ResearchGroup::factory()->create(['group_name' => 'GRUTI', 'institution_id' => $ufpso->institution_id]);
-        $other = ResearchGroup::factory()->create(['group_name' => 'Otro', 'institution_id' => $uptc->institution_id]);
         $type = $this->typeWithField('Articulo', 'indexacion', 'Indexación');
 
         $article = Article::factory()->create();
         $article->publication->update(['title' => '=1+1', 'type_id' => $type->type_id, 'extra_attributes' => ['indexacion' => 'Indexado']]);
-        foreach ([$gityd, $gityd, $gruti, $other] as $i => $group) {
-            $author = Researcher::factory()->create(['name_1' => "Autor{$i}", 'name_2' => null, 'last_name_1' => 'Uno', 'last_name_2' => null, 'cod_minciencias' => $group->cod_minciencias]);
+        // El último es de GRUTI pero trabaja en la UPTC.
+        foreach ([[$gityd, null], [$gityd, null], [$gruti, null], [$gruti, $uptc]] as $i => [$group, $own]) {
+            $author = Researcher::factory()->create(['name_1' => "Autor{$i}", 'name_2' => null, 'last_name_1' => 'Uno', 'last_name_2' => null, 'cod_minciencias' => $group->cod_minciencias, 'institution_id' => $own?->institution_id]);
             $article->publication->researchers()->attach($author->researcher_id, ['author_order' => $i + 1]);
         }
         Article::factory()->create(); // sin autores: una sola fila
@@ -118,7 +118,9 @@ class PublicationExportTest extends TestCase
         $merged = array_keys($sheet->getMergeCells());
         $this->assertContains("B{$first}:B{$last}", $merged);
         $this->assertContains("K{$first}:K".($first + 1), $merged);
+        $this->assertContains('K'.($first + 2).":K{$last}", $merged);
         $this->assertContains("L{$first}:L".($first + 2), $merged);
+        $this->assertSame('UPTC', $sheet->getCell("L{$last}")->getValue());
         $this->assertNotContains("J{$first}:J{$last}", $merged);
         $this->assertSame('A1:N6', $sheet->getAutoFilter()->getRange());
     }

@@ -30,6 +30,9 @@ class ResearcherForm extends Form
     public string $group_name = '';
     public ?string $group_classification = null;
 
+    // Filiación propia, solo si no es la de su grupo
+    public ?int $affiliation_id = null;
+
     // Institución del grupo nuevo: existente o nueva
     public ?int $institution_id = null;
     public bool $create_institution = false;
@@ -81,6 +84,7 @@ class ResearcherForm extends Form
             'group_name' => [Rule::requiredIf(fn () => $this->create_group), 'nullable', 'string', 'max:255'],
             'group_classification' => ['nullable', 'string', 'max:50'],
 
+            'affiliation_id' => ['nullable', 'integer', 'exists:institution,institution_id'],
             'institution_id' => ['nullable', 'integer', 'exists:institution,institution_id'],
             'create_institution' => ['boolean'],
             'institution_name' => [Rule::requiredIf($creatingInstitution), 'nullable', 'string', 'max:255', Rule::unique('institution', 'institution_name')],
@@ -108,6 +112,7 @@ class ResearcherForm extends Form
             'group_code.unique' => 'Ya existe un grupo con este código.',
             'group_code.max' => 'El código no puede superar 50 caracteres.',
             'group_name.required' => 'El nombre del grupo es obligatorio.',
+            'affiliation_id.exists' => 'La institución seleccionada no existe.',
             'institution_id.exists' => 'La institución seleccionada no existe.',
             'institution_name.required' => 'El nombre de la institución es obligatorio.',
             'institution_name.unique' => 'Ya existe una institución con este nombre.',

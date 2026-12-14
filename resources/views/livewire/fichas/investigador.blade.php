@@ -20,6 +20,9 @@
                 @else
                     <span>Sin grupo de investigación</span>
                 @endif
+                @if ($r->affiliation)
+                    <span class="inline-flex items-center gap-1.5"><x-icon name="building-library" class="h-4 w-4" /> {{ $r->affiliation }}</span>
+                @endif
                 @if ($r->email)
                     <a href="mailto:{{ $r->email }}" class="inline-flex items-center gap-1.5 hover:underline"><x-icon name="envelope" class="h-4 w-4" /> {{ $r->email }}</a>
                 @endif

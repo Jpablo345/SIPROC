@@ -47,6 +47,7 @@ class CreateResearcherAction
                 'last_name_1' => trim($data['last_name_1']),
                 'last_name_2' => $this->clean($data['last_name_2'] ?? null),
                 'cod_minciencias' => $groupCode,
+                'institution_id' => $data['affiliation_id'] ?? null,
             ]);
         });
     }

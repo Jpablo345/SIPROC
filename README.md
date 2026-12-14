@@ -123,6 +123,8 @@ Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con 
 
 En el Excel cada autor ocupa una fila. Los datos de la publicación se combinan sobre las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten. La hoja base es `App\Exports\Sheets\PublicationSheet`.
 
+La filiación institucional de un autor es la institución de su grupo. Si trabaja en otra, se elige en el campo "Filiación institucional" del investigador, y esa es la que sale en el Excel, las fichas y los listados (`Researcher::$affiliation`).
+
 ## Caché y búsqueda
 
 Los datos del dashboard se guardan en caché (`App\Support\DashboardCache`) y se recalculan cuando la aplicación escribe en alguna de sus tablas. Si cambias datos directamente en PostgreSQL, el dashboard puede tardar hasta 5 minutos en mostrarlos; `php artisan cache:clear` lo actualiza enseguida.

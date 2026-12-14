@@ -11,6 +11,7 @@ use App\Models\Researcher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Livewire\Volt\Volt;
 use Tests\TestCase;
 
 /**
@@ -130,5 +131,35 @@ class ResearcherFormTest extends TestCase
         $researcher = Researcher::factory()->make(['name_1' => 'Ana', 'name_2' => null, 'last_name_1' => 'Paz', 'last_name_2' => '']);
 
         $this->assertSame('Ana Paz', $researcher->full_name);
+    }
+
+    public function test_affiliation_is_the_own_institution_or_the_one_of_the_group(): void
+    {
+        $ufpso = Institution::factory()->create(['institution_name' => 'UFPSO']);
+        $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
+        $group = ResearchGroup::factory()->create(['institution_id' => $ufpso->institution_id]);
+
+        Livewire::test(AutoresSelector::class)
+            ->set('researcherForm.name_1', 'Hugo')
+            ->set('researcherForm.last_name_1', 'Castro')
+            ->set('researcherForm.cod_minciencias', $group->cod_minciencias)
+            ->set('researcherForm.affiliation_id', $uptc->institution_id)
+            ->call('crearYSeleccionar')
+            ->assertHasNoErrors();
+
+        $hugo = Researcher::where('name_1', 'Hugo')->sole();
+        $this->assertSame('UPTC', $hugo->affiliation);
+        $this->get(route('investigadores.show', $hugo))->assertSee('UPTC');
+
+        // En la pantalla de investigadores se puede volver a la del grupo.
+        Volt::test('investigadores')
+            ->call('edit', $hugo->researcher_id)
+            ->assertSet('institution_id', $uptc->institution_id)
+            ->set('institution_id', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNull($hugo->fresh()->institution_id);
+        $this->assertSame('UFPSO', $hugo->fresh()->affiliation);
     }
 }

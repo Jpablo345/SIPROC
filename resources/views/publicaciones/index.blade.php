@@ -183,7 +183,7 @@
                             $r->name_1, $r->name_2, $r->last_name_1, $r->last_name_2,
                         ]))))->filter()->values();
                         $groups = $publication->researchers->pluck('researchGroup.group_name')->filter()->unique()->implode(', ') ?: '—';
-                        $institutions = $publication->researchers->pluck('researchGroup.institution.institution_name')->filter()->unique()->implode(', ') ?: '—';
+                        $institutions = $publication->researchers->pluck('affiliation')->filter()->unique()->implode(', ') ?: '—';
                         $article = $publication->article;
                         $book = $publication->book;
 
