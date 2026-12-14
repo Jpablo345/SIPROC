@@ -89,14 +89,28 @@ class DynamicPublicationTypesTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_system_types_can_not_be_configured_even_by_admin(): void
+    public function test_only_admin_configures_the_fields_of_system_types(): void
     {
         $article = PublicationType::create(['type_name' => 'Articulo']);
         DB::table('publication_type')->where('type_id', $article->type_id)->update(['is_system' => true]);
 
-        $this->actingAs(User::factory()->withRole('Administrador')->create())
-            ->get(route('publicaciones.tipos.campos', $article->type_id))
-            ->assertForbidden();
+        // El docente de la sesión creó el tipo y aun así no puede: es del sistema.
+        $this->get(route('publicaciones.tipos.campos', $article->type_id))->assertForbidden();
+
+        $this->actingAs(User::factory()->withRole('Administrador')->create());
+        Livewire::test(ConfigurarCamposTipo::class, ['type' => $article])
+            ->call('newField')
+            ->set('form.label', 'Cuartil')
+            ->call('saveField')
+            ->assertHasNoErrors();
+        $this->assertSame('cuartil', $article->fields()->sole()->key);
+
+        // El nombre sigue fijo: los formularios reconocen el tipo por él.
+        Livewire::test(TiposPublicacion::class)
+            ->call('edit', $article->type_id)
+            ->assertSet('editingId', null)
+            ->call('delete', $article->type_id);
+        $this->assertModelExists($article);
     }
 
     public function test_types_without_owner_are_configurable_only_by_admin(): void

@@ -24,4 +24,12 @@ class AudiResearcher extends Model
         'accion',
         'app_user_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'datos_antes' => 'array',
+            'datos_despues' => 'array',
+        ];
+    }
 }

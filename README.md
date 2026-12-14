@@ -107,13 +107,21 @@ Solo el rol Administrador ve la sección "Administración" del menú.
 
 - `/administracion/usuarios`: cambia el rol de una cuenta (una cuenta tiene un solo rol), la desactiva o la vuelve a activar. Una cuenta desactivada no entra ni con contraseña ni con Google, y si tenía la sesión abierta la pierde. Nadie cambia su propia cuenta, así siempre queda un administrador activo.
 - `/administracion/auditoria`: consulta de `audi_publication`, `audi_researcher`, `audi_publication_type_field` y `audi_users`. Las llenan triggers de PostgreSQL; la aplicación solo las lee. La contraseña nunca se guarda, solo que cambió.
+- Una publicación se audita completa: sus datos, la revista y el DOI, los datos del libro, los campos de su tipo y los autores, con el valor de antes y el de después. `SavePublicationAction` toca varias tablas al guardar, así que publica un identificador en `app.audit_operation` y los triggers lo juntan todo en un solo movimiento. Guardar sin cambios no deja rastro.
+- Los movimientos anteriores al 15 de diciembre de 2026 tienen menos detalle: entonces solo se guardaban el título, el año y los campos del tipo.
 - Para dar el rol Administrador a una cuenta que ya existe: `php artisan siproc:crear-admin --existente`.
+
+## Campos de los tipos de publicación
+
+Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes y administradores crean tipos; un docente solo configura los suyos. Artículo y Libro son tipos del sistema: su nombre y sus campos de base (revista, DOI, ISBN, editorial...) no cambian, y solo el Administrador les agrega o quita campos adicionales. Vienen con "Indexación" en Artículo y "E-ISBN" en Libro.
 
 ## Exportaciones
 
 El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes.
 
 Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Los tipos sin publicaciones no aparecen. El reparto está en `App\Support\PublicationsByType`.
+
+En el Excel cada autor ocupa una fila. Los datos de la publicación se combinan sobre las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten. La hoja base es `App\Exports\Sheets\PublicationSheet`.
 
 ## Caché y búsqueda
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Publicaciones\FormularioPublicacion;
 use App\Models\Article;
 use App\Models\Book;
 use App\Models\Journal;
@@ -10,6 +11,7 @@ use App\Models\PublicationType;
 use App\Models\Researcher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
 
@@ -160,5 +162,55 @@ class TipologiaFormsTest extends TestCase
             ->assertHasErrors('book_isbn');
 
         $this->assertSame(1, Book::count());
+    }
+
+    public function test_article_saves_the_indexing_field_in_both_forms(): void
+    {
+        $this->articleType->fields()->create([
+            'key' => 'indexacion', 'label' => 'Indexación', 'field_type' => 'lista', 'options' => ['Indexado', 'No indexado'], 'sort_order' => 1,
+        ]);
+        $journal = Journal::factory()->create();
+
+        Volt::test('tipologia.generacion.articulos-cientificos')
+            ->assertSee('No indexado')
+            ->set('title', 'Redes')
+            ->set('journal_issn', $journal->journal_issn)
+            ->set('extra.indexacion', 'Otra cosa')
+            ->call('save')
+            ->assertHasErrors('extra.indexacion')
+            ->set('extra.indexacion', 'Indexado')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('extra.indexacion', null);
+
+        $publication = Publication::sole();
+        $this->assertSame(['indexacion' => 'Indexado'], $publication->extra_attributes);
+
+        Livewire::test(FormularioPublicacion::class, ['publicationId' => $publication->publication_id])
+            ->assertSet('extra.indexacion', 'Indexado')
+            ->set('extra.indexacion', 'No indexado')
+            ->call('guardar')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['indexacion' => 'No indexado'], $publication->fresh()->extra_attributes);
+        $this->get(route('publicaciones.show', $publication))->assertSee('No indexado');
+    }
+
+    public function test_book_e_isbn_must_be_valid_and_unique(): void
+    {
+        $this->bookType->fields()->create([
+            'key' => 'e_isbn', 'label' => 'E-ISBN', 'field_type' => 'texto', 'rules' => ['format' => 'isbn', 'unique' => true], 'sort_order' => 1,
+        ]);
+        $save = fn (string $isbn, string $eIsbn) => Volt::test('tipologia.generacion.libros-investigacion')
+            ->set('title', "Libro {$isbn}")
+            ->set('book_isbn', $isbn)
+            ->set('extra.e_isbn', $eIsbn)
+            ->call('save');
+
+        $save('111', 'abc')->assertHasErrors('extra.e_isbn');
+        $save('111', '978-958-765-432-1')->assertHasNoErrors();
+        $save('222', '978-958-765-432-1')->assertHasErrors('extra.e_isbn');
+
+        $this->assertSame(['e_isbn' => '978-958-765-432-1'], Publication::sole()->extra_attributes);
     }
 }

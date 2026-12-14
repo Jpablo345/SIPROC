@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\Publication;
 use App\Models\ResearcherPublication;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class SavePublicationAction
 {
@@ -20,8 +21,7 @@ class SavePublicationAction
         bool $isBook,
         ?array $extraAttributes = null,
     ): void {
-        // Los campos dinámicos solo aplican a tipos configurables; Articulo y Libro usan sus tablas.
-        $publicationData['extra_attributes'] = ($isArticle || $isBook) ? null : $extraAttributes;
+        $publicationData['extra_attributes'] = $extraAttributes;
 
         DB::transaction(function () use (
             $publicationData,
@@ -32,6 +32,9 @@ class SavePublicationAction
             $isArticle,
             $isBook,
         ): void {
+            // Los triggers de auditoría juntan en un solo movimiento lo que comparte este identificador.
+            $this->setAuditOperation((string) Str::uuid());
+
             if ($publicationId) {
                 // update() del modelo (no del query builder) para aplicar el cast de extra_attributes.
                 Publication::findOrFail($publicationId)->update($publicationData);
@@ -65,6 +68,14 @@ class SavePublicationAction
                     'author_order' => $index + 1,
                 ]);
             }
+
+            $this->setAuditOperation('');
         });
+    }
+
+    /** La variable solo vive dentro de la transacción: si algo falla, se descarta con ella. */
+    private function setAuditOperation(string $id): void
+    {
+        DB::select("select set_config('app.audit_operation', ?, true)", [$id]);
     }
 }

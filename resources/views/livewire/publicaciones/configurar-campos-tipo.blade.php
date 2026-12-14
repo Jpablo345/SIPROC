@@ -20,6 +20,14 @@
     <div class="mt-6 space-y-6">
         <x-flash-status />
 
+        @if ($this->type->is_system)
+            <p class="max-w-3xl text-sm text-slate-600">
+                Aquí van los campos adicionales de este tipo. Los que ya trae el formulario (título, año,
+                {{ \App\Models\PublicationType::normalizeName($this->type->type_name) === 'libro' ? 'ISBN, editorial' : 'revista, DOI' }}
+                y los demás) son fijos. Los cambios se ven en los formularios, las fichas y los reportes.
+            </p>
+        @endif
+
         {{-- Lista de campos --}}
         <div class="card">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

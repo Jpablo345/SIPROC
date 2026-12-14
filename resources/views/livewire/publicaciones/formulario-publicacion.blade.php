@@ -111,6 +111,14 @@
                     </div>
                 @endif
             </div>
+
+            @if ($this->dynamicFields->isNotEmpty())
+                <div class="mt-4 grid gap-4 md:grid-cols-2">
+                    @foreach ($this->dynamicFields as $field)
+                        <x-dynamic-field :field="$field" :bag="$errors" id-prefix="pubextra" wire:key="pub-field-{{ $field->field_id }}" />
+                    @endforeach
+                </div>
+            @endif
         </div>
     @endif
 
@@ -156,11 +164,14 @@
                     <x-text-input id="editorial" wire:model.defer="editorial" type="text" class="mt-2 block w-full" />
                     <x-input-error :messages="$errors->get('editorial')" class="mt-2" />
                 </div>
+                @foreach ($this->dynamicFields as $field)
+                    <x-dynamic-field :field="$field" :bag="$errors" id-prefix="pubextra" wire:key="pub-field-{{ $field->field_id }}" />
+                @endforeach
             </div>
         </div>
     @endif
 
-    @if ($this->dynamicFields->isNotEmpty())
+    @if (! $this->isArticleType() && ! $this->isBookType() && $this->dynamicFields->isNotEmpty())
         <div class="card">
             <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">Datos de {{ $this->dynamicTypeName }}</h4>
 

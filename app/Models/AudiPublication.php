@@ -6,6 +6,7 @@ use App\Models\Concerns\IsAuditRow;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/** Movimientos de una publicación, con su artículo, su libro y sus autores. */
 class AudiPublication extends Model
 {
     use HasFactory, IsAuditRow;
@@ -28,6 +29,8 @@ class AudiPublication extends Model
     {
         return [
             'extra_attributes' => 'array',
+            'datos_antes' => 'array',
+            'datos_despues' => 'array',
         ];
     }
 }

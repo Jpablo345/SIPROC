@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Publicaciones\SavePublicationAction;
 use App\Livewire\Administracion\Auditoria;
+use App\Models\Book;
+use App\Models\Journal;
 use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\PublicationTypeField;
@@ -52,30 +55,102 @@ class AuditLogTest extends TestCase
         $publication->update(['scope' => 'Internacional']);
         $publication->delete();
 
-        [$deleted, $scope, $second, $first] = $this->entries('publicaciones');
+        [$deleted, $scope, $second, $first, $created] = $this->entries('publicaciones');
 
         $this->assertSame([['label' => 'Título', 'before' => 'Uno', 'after' => 'Dos']], $first->changes);
         $this->assertSame([
             ['label' => 'Título', 'before' => 'Dos', 'after' => 'Tres'],
             ['label' => 'Licencia', 'before' => null, 'after' => 'MIT'],
         ], $second->changes);
-        $this->assertSame([], $scope->changes);
-        $this->assertStringContainsString('no guarda', $scope->note);
+        $this->assertSame([['label' => 'Ámbito', 'before' => 'Nacional', 'after' => 'Internacional']], $scope->changes);
         $this->assertSame('D', $deleted->action);
         $this->assertSame('Laura Sanjuán', $deleted->actor);
         $this->assertNull($deleted->url);
+        $this->assertSame('I', $created->action);
     }
 
-    public function test_the_last_change_is_compared_with_the_current_record(): void
+    public function test_saving_an_article_leaves_one_movement_with_journal_doi_and_authors(): void
+    {
+        $type = PublicationType::create(['type_name' => 'Articulo']);
+        $journal = Journal::factory()->create(['journal_name' => 'Revista Ingenio']);
+        [$ana, $luis] = [$this->researcher('Ana', 'Díaz'), $this->researcher('Luis', 'Peña')];
+        $save = fn (?int $id, string $doi, Researcher ...$authors) => app(SavePublicationAction::class)->execute(
+            publicationData: ['title' => 'Redes', 'type_id' => $type->type_id],
+            articleData: ['journal_issn' => $journal->journal_issn, 'doi' => $doi],
+            bookData: [],
+            selectedAuthors: array_map(fn (Researcher $r) => ['researcher_id' => $r->researcher_id], $authors),
+            publicationId: $id,
+            isArticle: true,
+            isBook: false,
+        );
+
+        $save(null, '10.1/a', $ana, $luis);
+        $id = Publication::sole()->publication_id;
+        $save($id, '10.1/a', $ana, $luis); // sin cambios: no deja movimiento
+        $save($id, '10.1/b', $luis);
+        Publication::sole()->delete();
+
+        $entries = $this->entries('publicaciones');
+        $this->assertSame(['D', 'U', 'I'], array_column($entries, 'action'));
+        [$deleted, $updated, $created] = $entries;
+
+        $this->assertSame([
+            ['label' => 'Título', 'before' => null, 'after' => 'Redes'],
+            ['label' => 'Tipo', 'before' => null, 'after' => 'Articulo'],
+            ['label' => 'Revista', 'before' => null, 'after' => "Revista Ingenio ({$journal->journal_issn})"],
+            ['label' => 'DOI', 'before' => null, 'after' => '10.1/a'],
+            ['label' => 'Autores', 'before' => null, 'after' => 'Ana Díaz, Luis Peña'],
+        ], $created->changes);
+        $this->assertSame([
+            ['label' => 'DOI', 'before' => '10.1/a', 'after' => '10.1/b'],
+            ['label' => 'Autores', 'before' => 'Ana Díaz, Luis Peña', 'after' => 'Luis Peña'],
+        ], $updated->changes);
+        $this->assertSame('Articulo', $updated->detail);
+        $this->assertContains(['label' => 'Autores', 'before' => 'Luis Peña', 'after' => null], $deleted->changes);
+        $this->assertContains(['label' => 'DOI', 'before' => '10.1/b', 'after' => null], $deleted->changes);
+
+        $this->assertCount(2, $this->entries('publicaciones', ['search' => 'ana díaz']));
+        $this->assertCount(2, $this->entries('publicaciones', ['search' => '10.1/a']));
+    }
+
+    public function test_removing_a_researcher_is_recorded_in_their_publications(): void
+    {
+        [$ana, $luis] = [$this->researcher('Ana', 'Díaz'), $this->researcher('Luis', 'Peña')];
+        $publication = Publication::factory()->create();
+        $publication->researchers()->attach([$ana->researcher_id => ['author_order' => 1], $luis->researcher_id => ['author_order' => 2]]);
+
+        $ana->delete();
+
+        $this->assertSame(
+            [['label' => 'Autores', 'before' => 'Ana Díaz, Luis Peña', 'after' => 'Luis Peña']],
+            $this->entries('publicaciones')[0]->changes,
+        );
+    }
+
+    public function test_book_changes_outside_the_form_are_recorded_too(): void
+    {
+        $book = Book::factory()->create(['editorial' => 'Ecoe']);
+        Book::where('publication_id', $book->publication_id)->update(['editorial' => 'Alfaomega']);
+
+        $this->assertSame([['label' => 'Editorial', 'before' => 'Ecoe', 'after' => 'Alfaomega']], $this->entries('publicaciones')[0]->changes);
+    }
+
+    private function researcher(string $name, string $lastName): Researcher
+    {
+        return Researcher::factory()->create(['name_1' => $name, 'name_2' => null, 'last_name_1' => $lastName, 'last_name_2' => null]);
+    }
+
+    public function test_researcher_changes_include_contact_data_and_the_group_name(): void
     {
         $group = ResearchGroup::factory()->create(['group_name' => 'GRUCITE']);
-        $researcher = Researcher::factory()->create(['name_1' => 'Yeimi', 'last_name_1' => 'Carrascal', 'cod_minciencias' => null]);
-        $researcher->update(['name_1' => 'Yeimy', 'cod_minciencias' => $group->cod_minciencias]);
+        $researcher = Researcher::factory()->create(['name_1' => 'Yeimi', 'last_name_1' => 'Carrascal', 'phone' => null, 'cod_minciencias' => null]);
+        $researcher->update(['name_1' => 'Yeimy', 'phone' => '3001234567', 'cod_minciencias' => $group->cod_minciencias]);
 
         [$entry] = $this->entries('investigadores');
 
         $this->assertSame([
             ['label' => 'Primer nombre', 'before' => 'Yeimi', 'after' => 'Yeimy'],
+            ['label' => 'Teléfono', 'before' => null, 'after' => '3001234567'],
             ['label' => 'Grupo', 'before' => null, 'after' => 'GRUCITE'],
         ], $entry->changes);
         $this->assertSame(route('investigadores.show', $researcher), $entry->url);
@@ -130,18 +205,18 @@ class AuditLogTest extends TestCase
         $component = Livewire::test(Auditoria::class);
         $count = fn () => $component->instance()->entries()->total();
 
-        $this->assertSame(2, $count());
-        $component->assertSee('Plataforma final')->assertSee('Miércoles 15 de enero de 2025');
+        $this->assertSame(3, $count());
+        $component->assertSee('Plataforma nueva')->assertSee('Miércoles 15 de enero de 2025');
 
         $component->set('from', '2025-01-01')->set('to', '2025-01-31');
-        $this->assertSame(1, $count());
+        $this->assertSame(2, $count());
 
         $component->call('clearFilters')->set('actor', (string) $this->admin->id);
         $this->assertSame(1, $count());
         $component->set('actor', AuditLogQuery::SIN_USUARIO);
-        $this->assertSame(1, $count());
+        $this->assertSame(2, $count());
         $component->set('actor', '')->set('search', 'egresados');
-        $this->assertSame(1, $count());
+        $this->assertSame(2, $count());
         $component->set('action', 'D');
         $this->assertSame(0, $count());
         $component->assertSee('Ningún movimiento coincide');

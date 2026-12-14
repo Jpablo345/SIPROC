@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Publicaciones\SavePublicationAction;
+use App\Livewire\Concerns\HandlesDynamicFields;
 use App\Livewire\Concerns\SearchesJournals;
 use App\Livewire\Concerns\ValidatesPublication;
 use App\Models\Article;
@@ -12,7 +13,7 @@ use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
 new class extends Component {
-    use WithPagination, ValidatesPublication, SearchesJournals;
+    use WithPagination, ValidatesPublication, HandlesDynamicFields, SearchesJournals;
 
     public string $search = '';
     public ?int $editingId = null;
@@ -39,6 +40,13 @@ new class extends Component {
     public function mount(): void
     {
         $this->articleTypeId = PublicationType::idByName('articulo');
+        $this->resetExtra();
+    }
+
+    /** Aquí el tipo es fijo: no lo elige la persona. */
+    protected function dynamicTypeId(): ?int
+    {
+        return $this->articleTypeId;
     }
 
     public function updatedSearch(): void
@@ -61,6 +69,7 @@ new class extends Component {
         $this->url = $article->publication?->url;
         $this->journal_issn = $article->journal_issn;
         $this->doi = $article->doi;
+        $this->resetExtra($article->publication?->extra_attributes ?? []);
         $this->journalSearch = self::journalLabel($article->journal, $article->journal_issn);
 
         $this->selectedAuthors = $article->publication?->researchers
@@ -83,12 +92,15 @@ new class extends Component {
             $this->authorize('create', Publication::class);
         }
 
+        $dynamic = $this->dynamicValidation($this->editingId);
+
         $this->validate(
             [
                 ...$this->publicationRules(),
                 'journal_issn' => ['required', 'string', 'exists:journal,journal_issn'],
                 'doi' => ['nullable', 'string', 'max:200', Rule::unique('article', 'doi')->ignore($this->editingId, 'publication_id')],
                 ...$this->authorRules(),
+                ...$dynamic['rules'],
             ],
             [
                 ...$this->publicationMessages(),
@@ -96,7 +108,9 @@ new class extends Component {
                 'journal_issn.exists' => 'La revista seleccionada no existe.',
                 'doi.unique' => 'Este DOI ya está registrado en otra publicación.',
                 'doi.max' => 'El DOI no puede superar 200 caracteres.',
-            ]
+                ...$dynamic['messages'],
+            ],
+            $dynamic['attributes'],
         );
 
         // Misma acción que usa el formulario general de Publicaciones.
@@ -118,6 +132,9 @@ new class extends Component {
             publicationId: $this->editingId,
             isArticle: true,
             isBook: false,
+            extraAttributes: $this->extraForStorage(
+                $this->editingId ? Publication::find($this->editingId)?->extra_attributes : null
+            ),
         );
 
         session()->flash('status', $this->editingId ? 'Artículo actualizado.' : 'Artículo creado.');
@@ -169,6 +186,7 @@ new class extends Component {
         $this->url = null;
         $this->journal_issn = null;
         $this->doi = null;
+        $this->resetExtra();
         $this->journalSearch = '';
         $this->journalResults = [];
         $this->selectedAuthors = [];
@@ -289,6 +307,9 @@ new class extends Component {
                 <x-text-input id="doi" wire:model.defer="doi" type="text" class="mt-2 block w-full"
                     placeholder="" />
             </div>
+            @foreach ($this->dynamicFields as $field)
+                <x-dynamic-field :field="$field" :bag="$errors" id-prefix="tipextra" wire:key="tip-field-{{ $field->field_id }}" />
+            @endforeach
         </div>
     </div>
 
@@ -327,6 +348,9 @@ new class extends Component {
                         <th class="px-4 py-3">País</th>
                         <th class="px-4 py-3">URL</th>
                         <th class="px-4 py-3">DOI</th>
+                        @foreach ($this->dynamicFields as $field)
+                            <th class="px-4 py-3">{{ $field->label }}</th>
+                        @endforeach
                         <th class="px-4 py-3 text-right">Acciones</th>
                     </tr>
                 </thead>
@@ -389,7 +413,12 @@ new class extends Component {
                             {{-- 12. DOI --}}
                             <td class="px-4 py-3 text-slate-600">{{ $article->doi ?? '—' }}</td>
                             
-                            {{-- 13. Acciones --}}
+                            {{-- Campos que agregó el Administrador --}}
+                            @foreach ($this->dynamicFields as $field)
+                                <td class="px-4 py-3 text-slate-600">{{ $field->display($article->publication?->extra_attributes[$field->key] ?? null) ?? '—' }}</td>
+                            @endforeach
+
+                            {{-- Acciones --}}
                             <td class="px-4 py-3 text-right">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" wire:click="edit({{ $article->publication_id }})"
@@ -406,7 +435,7 @@ new class extends Component {
                     @empty
                         <tr>
                            
-                            <td colspan="13"><x-empty-state icon="newspaper" message="No hay artículos registrados todavía." /></td>
+                            <td colspan="{{ 13 + $this->dynamicFields->count() }}"><x-empty-state icon="newspaper" message="No hay artículos registrados todavía." /></td>
                         </tr>
                     @endforelse
                 </tbody>

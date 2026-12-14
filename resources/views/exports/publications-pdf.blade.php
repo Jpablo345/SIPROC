@@ -165,6 +165,9 @@
                                 @if($publication->url)
                                     <div class="extra-info">Enlace: {{ Str::limit($publication->url, 35) }}</div>
                                 @endif
+                                @foreach($publication->extra_details as $detail)
+                                    <div class="extra-info">{{ $detail['label'] }}: {{ $detail['value'] }}</div>
+                                @endforeach
                             </td>
                             <td style="text-align: center">{{ $publication->publication_year ?? '—' }}</td>
                             <td>{{ Str::limit($journalName, 30) }}</td>
@@ -236,6 +239,9 @@
                                 @if($publication->url)
                                     <div class="extra-info">Enlace: {{ Str::limit($publication->url, 35) }}</div>
                                 @endif
+                                @foreach($publication->extra_details as $detail)
+                                    <div class="extra-info">{{ $detail['label'] }}: {{ $detail['value'] }}</div>
+                                @endforeach
                             </td>
                             <td style="text-align: center">{{ $publication->publication_year ?? '—' }}</td>
                             <td>{{ $isbn }}</td>
