@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Institution;
 use App\Models\ResearchGroup;
 use App\Models\Researcher;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,7 @@ new class extends Component {
     public ?string $email = null;
     public ?string $phone = null;
     public ?string $cod_minciencias = null;
+    public ?int $institution_id = null;
 
     public function updatedSearch(): void
     {
@@ -40,6 +42,7 @@ new class extends Component {
         $this->email = $researcher->email;
         $this->phone = $researcher->phone;
         $this->cod_minciencias = $researcher->cod_minciencias;
+        $this->institution_id = $researcher->institution_id;
     }
 
     public function cancelEdit(): void
@@ -63,6 +66,7 @@ new class extends Component {
             'email' => ['nullable', 'email', 'max:100', Rule::unique('researcher', 'email')->ignore($this->editingId, 'researcher_id')],
             'phone' => ['nullable', 'string', 'max:30'],
             'cod_minciencias' => ['nullable', 'string', 'exists:research_group,cod_minciencias'],
+            'institution_id' => ['nullable', 'integer', 'exists:institution,institution_id'],
         ], [
             'document.unique' => 'Este número de documento ya está registrado.',
             'name_1.required' => 'El primer nombre es obligatorio.',
@@ -77,6 +81,7 @@ new class extends Component {
             'last_name_2.max' => 'El segundo apellido no puede superar 50 caracteres.',
             'phone.max' => 'El teléfono no puede superar 30 caracteres.',
             'cod_minciencias.exists' => 'El grupo seleccionado no existe.',
+            'institution_id.exists' => 'La institución seleccionada no existe.',
         ]);
 
         $data = [
@@ -88,6 +93,7 @@ new class extends Component {
             'email' => $this->email ? trim($this->email) : null,
             'phone' => $this->phone ? trim($this->phone) : null,
             'cod_minciencias' => $this->cod_minciencias ?: null,
+            'institution_id' => $this->institution_id ?: null,
         ];
 
         if ($this->editingId) {
@@ -117,7 +123,7 @@ new class extends Component {
         $term = trim($this->search);
 
         return Researcher::query()
-            ->with('researchGroup')
+            ->with(['researchGroup.institution', 'institution'])
             ->when($term !== '', function ($query) use ($term) {
                 $like = '%' . $term . '%';
                 $query->where(function ($inner) use ($like) {
@@ -130,6 +136,9 @@ new class extends Component {
                         ->orWhere('phone', 'ilike', $like)
                         ->orWhereHas('researchGroup', function ($group) use ($like) {
                             $group->where('group_name', 'ilike', $like);
+                        })
+                        ->orWhereHas('institution', function ($institution) use ($like) {
+                            $institution->where('institution_name', 'ilike', $like);
                         });
                 });
             })
@@ -144,6 +153,13 @@ new class extends Component {
             ->get(['cod_minciencias', 'group_name']);
     }
 
+    public function getInstitutionsProperty()
+    {
+        return Institution::query()
+            ->orderBy('institution_name')
+            ->get(['institution_id', 'institution_name']);
+    }
+
     private function resetForm(): void
     {
         $this->editingId = null;
@@ -155,6 +171,7 @@ new class extends Component {
         $this->email = null;
         $this->phone = null;
         $this->cod_minciencias = null;
+        $this->institution_id = null;
         $this->resetValidation();
     }
 }; ?>
@@ -240,6 +257,19 @@ new class extends Component {
                 <x-text-input id="phone" wire:model.defer="phone" type="text" class="mt-2 block w-full" />
                 <x-input-error :messages="$errors->get('phone')" class="mt-2" />
             </div>
+            <div class="md:col-span-2">
+                <x-input-label for="institution_id" :value="'Filiación institucional'"
+                    class="form-label" />
+                <select id="institution_id" wire:model="institution_id"
+                    class="mt-2 block w-full field">
+                    <option value="">La misma de su grupo</option>
+                    @foreach ($this->institutions as $institution)
+                        <option value="{{ $institution->institution_id }}">{{ $institution->institution_name }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-500">Elige otra solo si trabaja en una institución distinta a la del grupo.</p>
+                <x-input-error :messages="$errors->get('institution_id')" class="mt-2" />
+            </div>
         </div>
     </div>
 
@@ -252,7 +282,7 @@ new class extends Component {
                 </p>
             </div>
             <div class="w-full sm:w-72">
-                <x-text-input wire:model.live.debounce.300ms="search" type="search" placeholder="Buscar por nombre, correo o grupo"
+                <x-text-input wire:model.live.debounce.300ms="search" type="search" placeholder="Nombre, grupo o institución"
                     class="w-full" />
             </div>
         </div>
@@ -285,7 +315,10 @@ new class extends Component {
                                 <div>{{ $researcher->email ?? '—' }}</div>
                                 <div class="text-xs text-slate-400">{{ $researcher->phone ?? '—' }}</div>
                             </td>
-                            <td class="px-4 py-3 text-slate-600">{{ $researcher->researchGroup?->group_name ?? '—' }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                <div>{{ $researcher->researchGroup?->group_name ?? '—' }}</div>
+                                <div class="text-xs text-slate-400">{{ $researcher->affiliation }}</div>
+                            </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" wire:click="edit({{ $researcher->researcher_id }})"

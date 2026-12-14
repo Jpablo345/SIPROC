@@ -25,6 +25,7 @@ class PublicationIndexQuery
             ->with([
                 'type.fields',
                 'researchers.researchGroup.institution',
+                'researchers.institution',
                 'article.journal',
                 'book.bookType',
             ])

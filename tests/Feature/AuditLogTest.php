@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\Publicaciones\SavePublicationAction;
 use App\Livewire\Administracion\Auditoria;
 use App\Models\Book;
+use App\Models\Institution;
 use App\Models\Journal;
 use App\Models\Publication;
 use App\Models\PublicationType;
@@ -133,6 +134,20 @@ class AuditLogTest extends TestCase
         Book::where('publication_id', $book->publication_id)->update(['editorial' => 'Alfaomega']);
 
         $this->assertSame([['label' => 'Editorial', 'before' => 'Ecoe', 'after' => 'Alfaomega']], $this->entries('publicaciones')[0]->changes);
+    }
+
+    public function test_own_institution_of_a_researcher_is_audited_even_if_it_is_deleted(): void
+    {
+        $ana = $this->researcher('Ana', 'Díaz');
+        $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
+        $ana->update(['institution_id' => $uptc->institution_id]);
+        $uptc->delete();
+
+        [$removed, $added] = $this->entries('investigadores');
+
+        $this->assertSame([['label' => 'Institución propia', 'before' => null, 'after' => 'UPTC']], $added->changes);
+        $this->assertSame("Institución eliminada n.º {$uptc->institution_id}", $removed->changes[0]['before']);
+        $this->assertNull($removed->changes[0]['after']);
     }
 
     private function researcher(string $name, string $lastName): Researcher

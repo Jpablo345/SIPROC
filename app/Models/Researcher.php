@@ -29,11 +29,18 @@ class Researcher extends Model
         'email',
         'phone',
         'cod_minciencias',
+        'institution_id', // solo si su filiación no es la de su grupo
     ];
 
     public function researchGroup(): BelongsTo
     {
         return $this->belongsTo(ResearchGroup::class, 'cod_minciencias', 'cod_minciencias');
+    }
+
+    /** Institución propia. Para mostrar la filiación se usa $affiliation. */
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class, 'institution_id', 'institution_id');
     }
 
     public function publications(): BelongsToMany
@@ -58,6 +65,15 @@ class Researcher extends Model
     public function getFullNameAttribute(): string
     {
         return implode(' ', array_filter([$this->name_1, $this->name_2, $this->last_name_1, $this->last_name_2]));
+    }
+
+    /**
+     * Filiación institucional: la propia o, si no tiene, la de su grupo.
+     * Requiere cargar institution y researchGroup.institution.
+     */
+    public function getAffiliationAttribute(): ?string
+    {
+        return ($this->institution ?? $this->researchGroup?->institution)?->institution_name;
     }
 
     /**

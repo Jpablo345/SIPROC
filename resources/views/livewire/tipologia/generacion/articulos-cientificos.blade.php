@@ -158,7 +158,7 @@ new class extends Component {
         $term = trim($this->search);
 
         return Article::query()
-            ->with(['publication.researchers.researchGroup.institution', 'journal'])
+            ->with(['publication.researchers.researchGroup.institution', 'publication.researchers.institution', 'journal'])
             ->when($term !== '', function ($query) use ($term) {
                 $like = '%'.$term.'%';
                 $query->whereHas('publication', function ($q) use ($like) {
@@ -396,7 +396,7 @@ new class extends Component {
                             </td>
                             
                             {{-- 9. Filiacion Institucional (Ajusta según tu BD) --}}
-                            <td class="px-4 py-3 text-slate-600"> {{ $article->publication?->researchers->pluck('researchGroup.institution.institution_name')->filter()->unique()->implode(', ') ?: '—' }} </td>
+                            <td class="px-4 py-3 text-slate-600"> {{ $article->publication?->researchers->pluck('affiliation')->filter()->unique()->implode(', ') ?: '—' }} </td>
                             
                             {{-- 10. Pais --}}
                             <td class="px-4 py-3 text-slate-600">{{ $article->publication?->country_publication ?? '—' }}</td>

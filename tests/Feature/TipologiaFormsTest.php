@@ -213,4 +213,24 @@ class TipologiaFormsTest extends TestCase
 
         $this->assertSame(['e_isbn' => '978-958-765-432-1'], Publication::sole()->extra_attributes);
     }
+
+    public function test_general_form_shows_and_saves_the_doi(): void
+    {
+        $journal = Journal::factory()->create();
+        $form = fn (string $doi) => Livewire::test(FormularioPublicacion::class)
+            ->set('type_id', $this->articleType->type_id)
+            ->assertSeeHtml('wire:model="doi"')
+            ->set('title', 'Redes')
+            ->set('journal_issn', $journal->journal_issn)
+            ->set('doi', $doi)
+            ->call('guardar');
+
+        $form(' 10.1234/abc ')->assertHasNoErrors();
+        $form('10.1234/abc ')->assertHasErrors(['doi' => 'unique']);
+        // Vacío queda nulo: dos artículos sin DOI no chocan entre sí.
+        $form('')->assertHasNoErrors();
+        $form(' ')->assertHasNoErrors();
+
+        $this->assertSame(['10.1234/abc', null, null], Article::orderBy('publication_id')->pluck('doi')->all());
+    }
 }

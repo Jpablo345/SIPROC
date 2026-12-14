@@ -132,3 +132,15 @@
         </div>
     @endif
 @endif
+
+<div class="mt-4">
+    <x-input-label :for="$id('affiliation_id')" :value="'Filiación institucional'" :class="$label" />
+    <select id="{{ $id('affiliation_id') }}" wire:model="{{ $field('affiliation_id') }}" class="{{ $select }}">
+        <option value="">La misma de su grupo</option>
+        @foreach ($institutions as $institution)
+            <option value="{{ $institution->institution_id }}">{{ $institution->institution_name }}</option>
+        @endforeach
+    </select>
+    <p class="mt-1 text-xs text-slate-500">Elige otra solo si trabaja en una institución distinta a la del grupo.</p>
+    <x-input-error :messages="$bag->get($field('affiliation_id'))" class="mt-2" />
+</div>

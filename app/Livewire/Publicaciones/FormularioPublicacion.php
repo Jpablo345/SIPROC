@@ -156,6 +156,9 @@ class FormularioPublicacion extends Component
             $this->authorize('create', Publication::class);
         }
 
+        // Un DOI vacío o con espacios no debe chocar con el índice único de la base.
+        $this->doi = trim((string) $this->doi) ?: null;
+
         $data = $this->validate(
             $this->rules(),
             $this->messages(),
@@ -242,7 +245,7 @@ class FormularioPublicacion extends Component
                 'string',
                 'exists:journal,journal_issn',
             ],
-            'doi' => [ // agregar aquí
+            'doi' => [
                 'nullable',
                 'string',
                 'max:200',
@@ -277,6 +280,7 @@ class FormularioPublicacion extends Component
             'journal_issn.required' => 'Selecciona la revista del artículo.',
             'journal_issn.exists' => 'La revista seleccionada no existe.',
             'doi.unique' => 'Este DOI ya está registrado en otra publicación.',
+            'doi.max' => 'El DOI no puede superar 200 caracteres.',
             'book_isbn.required' => 'El ISBN es obligatorio para libros.',
             'book_type_id.required' => 'Selecciona el tipo de libro.',
             'book_type_id.exists' => 'El tipo de libro no es válido.',

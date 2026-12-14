@@ -112,13 +112,18 @@
                 @endif
             </div>
 
-            @if ($this->dynamicFields->isNotEmpty())
-                <div class="mt-4 grid gap-4 md:grid-cols-2">
-                    @foreach ($this->dynamicFields as $field)
-                        <x-dynamic-field :field="$field" :bag="$errors" id-prefix="pubextra" wire:key="pub-field-{{ $field->field_id }}" />
-                    @endforeach
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <div>
+                    <x-input-label for="doi" :value="'DOI'"
+                        class="form-label" />
+                    <x-text-input id="doi" wire:model="doi" type="text" class="mt-2 block w-full" maxlength="200"
+                        placeholder="10.1234/abc.2025" />
+                    <x-input-error :messages="$errors->get('doi')" class="mt-2" />
                 </div>
-            @endif
+                @foreach ($this->dynamicFields as $field)
+                    <x-dynamic-field :field="$field" :bag="$errors" id-prefix="pubextra" wire:key="pub-field-{{ $field->field_id }}" />
+                @endforeach
+            </div>
         </div>
     @endif
 

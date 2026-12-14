@@ -18,6 +18,7 @@ class ResearcherSource extends AuditSource
         'email' => 'Correo',
         'phone' => 'Teléfono',
         'group' => 'Grupo',
+        'institution' => 'Institución propia',
     ];
 
     public function label(): string

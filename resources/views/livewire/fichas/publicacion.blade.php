@@ -130,7 +130,7 @@
                                 <div class="min-w-0">
                                     <a href="{{ route('investigadores.show', $autor->researcher_id) }}" wire:navigate
                                         class="block truncate font-semibold hover:text-siproc-red-dark dark:hover:text-red-300">{{ $autor->full_name }}</a>
-                                    <p class="truncate text-xs text-slate-500 dark:text-gray-400">{{ $autor->researchGroup?->group_name ?? 'Sin grupo' }}</p>
+                                    <p class="truncate text-xs text-slate-500 dark:text-gray-400">{{ collect([$autor->researchGroup?->group_name ?? 'Sin grupo', $autor->affiliation])->filter()->implode(' · ') }}</p>
                                 </div>
                             </li>
                         @endforeach
