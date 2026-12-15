@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Eventos\ConferencistaSelector;
-use App\Livewire\Publicaciones\AutoresSelector;
-use App\Livewire\Publicaciones\FormularioPublicacion;
+use App\Livewire\ResearcherSelector;
 use App\Models\Institution;
 use App\Models\ResearchGroup;
 use App\Models\Researcher;
@@ -15,17 +13,11 @@ use Livewire\Volt\Volt;
 use Tests\TestCase;
 
 /**
- * El modal "crear investigador" (ResearcherForm) se comporta igual en los tres componentes que lo usan.
+ * El modal "crear investigador" (ResearcherForm) del selector de investigadores, para autores y para conferencistas.
  */
 class ResearcherFormTest extends TestCase
 {
     use RefreshDatabase;
-
-    private const COMPONENTS = [
-        AutoresSelector::class => 'selectedAuthors',
-        ConferencistaSelector::class => 'selectedSpeakers',
-        FormularioPublicacion::class => 'selectedAuthors',
-    ];
 
     protected function setUp(): void
     {
@@ -38,16 +30,14 @@ class ResearcherFormTest extends TestCase
     {
         $group = ResearchGroup::factory()->create();
 
-        foreach (self::COMPONENTS as $component => $selected) {
-            $name = 'Ana' . class_basename($component);
-
-            Livewire::test($component)
+        foreach (['Ana' => false, 'Eva' => true] as $name => $forEvent) {
+            Livewire::test(ResearcherSelector::class, ['forEvent' => $forEvent])
                 ->set('researcherForm.name_1', $name)
                 ->set('researcherForm.last_name_1', 'Paz')
                 ->set('researcherForm.cod_minciencias', $group->cod_minciencias)
-                ->call('crearYSeleccionar')
+                ->call('createResearcher')
                 ->assertHasNoErrors()
-                ->assertSet("{$selected}.0.name", "{$name} Paz")
+                ->assertSet('selected.0.name', "{$name} Paz")
                 ->assertSet('researcherForm.name_1', '');
 
             $this->assertDatabaseHas('researcher', ['name_1' => $name, 'cod_minciencias' => $group->cod_minciencias]);
@@ -56,7 +46,7 @@ class ResearcherFormTest extends TestCase
 
     public function test_new_group_and_institution_are_created_together(): void
     {
-        Livewire::test(ConferencistaSelector::class)
+        Livewire::test(ResearcherSelector::class, ['forEvent' => true])
             ->set('researcherForm.name_1', 'Luis')
             ->set('researcherForm.last_name_1', 'Mora')
             ->set('researcherForm.create_group', true)
@@ -66,9 +56,9 @@ class ResearcherFormTest extends TestCase
             ->set('researcherForm.create_institution', true)
             ->set('researcherForm.institution_name', 'Universidad Nueva')
             ->set('researcherForm.institution_website', 'https://nueva.edu.co')
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasNoErrors()
-            ->assertSet('showResearcherModal', false);
+            ->assertSet('showResearcherForm', false);
 
         $institution = Institution::where('institution_name', 'Universidad Nueva')->firstOrFail();
         $group = ResearchGroup::findOrFail('COL123');
@@ -80,10 +70,10 @@ class ResearcherFormTest extends TestCase
 
     public function test_an_existing_group_is_required_when_not_creating_one(): void
     {
-        Livewire::test(AutoresSelector::class)
+        Livewire::test(ResearcherSelector::class)
             ->set('researcherForm.name_1', 'Ana')
             ->set('researcherForm.last_name_1', 'Paz')
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasErrors(['researcherForm.cod_minciencias' => 'required']);
 
         $this->assertDatabaseCount('researcher', 0);
@@ -95,7 +85,7 @@ class ResearcherFormTest extends TestCase
         Researcher::factory()->create(['document' => '123']);
         Institution::factory()->create(['institution_name' => 'Existente']);
 
-        Livewire::test(AutoresSelector::class)
+        Livewire::test(ResearcherSelector::class)
             ->set('researcherForm.document', '123')
             ->set('researcherForm.name_1', 'Ana')
             ->set('researcherForm.last_name_1', 'Paz')
@@ -104,7 +94,7 @@ class ResearcherFormTest extends TestCase
             ->set('researcherForm.group_name', 'Otro')
             ->set('researcherForm.create_institution', true)
             ->set('researcherForm.institution_name', 'Existente')
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasErrors([
                 'researcherForm.document' => 'unique',
                 'researcherForm.group_code' => 'unique',
@@ -112,17 +102,11 @@ class ResearcherFormTest extends TestCase
             ]);
     }
 
-    public function test_the_modal_fields_are_rendered_in_every_component(): void
+    public function test_the_modal_fields_are_rendered_when_it_opens(): void
     {
-        foreach ([AutoresSelector::class, FormularioPublicacion::class] as $component) {
-            Livewire::test($component)
-                ->assertDontSeeHtml('wire:model="researcherForm.name_1"')
-                ->call('abrirModal')
-                ->assertSeeHtml('wire:model="researcherForm.name_1"');
-        }
-
-        Livewire::test(ConferencistaSelector::class)
-            ->call('openResearcherModal')
+        Livewire::test(ResearcherSelector::class)
+            ->assertDontSeeHtml('wire:model="researcherForm.name_1"')
+            ->call('openResearcherForm')
             ->assertSeeHtml('wire:model="researcherForm.name_1"');
     }
 
@@ -139,12 +123,12 @@ class ResearcherFormTest extends TestCase
         $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
         $group = ResearchGroup::factory()->create(['institution_id' => $ufpso->institution_id]);
 
-        Livewire::test(AutoresSelector::class)
+        Livewire::test(ResearcherSelector::class)
             ->set('researcherForm.name_1', 'Hugo')
             ->set('researcherForm.last_name_1', 'Castro')
             ->set('researcherForm.cod_minciencias', $group->cod_minciencias)
             ->set('researcherForm.affiliation_id', $uptc->institution_id)
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasNoErrors();
 
         $hugo = Researcher::where('name_1', 'Hugo')->sole();

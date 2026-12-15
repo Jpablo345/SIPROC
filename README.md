@@ -142,4 +142,6 @@ Los conteos del dashboard y de la ficha de grupo salen de `App\Queries\Produccio
 
 Los datos del dashboard se guardan en caché (`App\Support\DashboardCache`) y se recalculan cuando la aplicación escribe en alguna de sus tablas. Si cambias datos directamente en PostgreSQL, el dashboard puede tardar hasta 5 minutos en mostrarlos; `php artisan cache:clear` lo actualiza enseguida.
 
+Las personas se buscan con `Researcher::named()`: cada palabra debe estar en algún nombre o apellido, en cualquier orden y sin importar las tildes. `Researcher::search()` mira además el documento y el id, y es la que usan los selectores. Los autores de una publicación y los conferencistas de un evento se eligen con el mismo componente, `App\Livewire\ResearcherSelector`.
+
 La búsqueda de publicaciones usa índices de la extensión `pg_trgm`, que viene con PostgreSQL y la activa la migración.

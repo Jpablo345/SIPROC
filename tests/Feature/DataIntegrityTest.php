@@ -3,9 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\SetDatabaseAuditUser;
-use App\Livewire\Publicaciones\AutoresSelector;
 use App\Livewire\Publicaciones\FormularioPublicacion;
 use App\Livewire\Publicaciones\Journals;
+use App\Livewire\ResearcherSelector;
 use App\Models\Article;
 use App\Models\Publication;
 use App\Models\Researcher;
@@ -67,23 +67,23 @@ class DataIntegrityTest extends TestCase
     {
         $researcher = Researcher::factory()->create(['document' => '1094567']);
 
-        Livewire::test(AutoresSelector::class)
-            ->set('authorSearch', '1094')
-            ->assertSet('authorResults.0.researcher_id', $researcher->researcher_id);
+        Livewire::test(ResearcherSelector::class)
+            ->set('search', '1094')
+            ->assertSet('results.0.researcher_id', $researcher->researcher_id);
 
-        Livewire::test(AutoresSelector::class)
-            ->set('authorSearch', (string) $researcher->researcher_id)
-            ->assertCount('authorResults', 1);
+        Livewire::test(ResearcherSelector::class)
+            ->set('search', (string) $researcher->researcher_id)
+            ->assertCount('results', 1);
     }
 
     public function test_the_same_author_can_not_be_added_twice(): void
     {
         $researcher = Researcher::factory()->create();
 
-        Livewire::test(FormularioPublicacion::class)
-            ->call('agregarAutor', (string) $researcher->researcher_id)
-            ->call('agregarAutor', (string) $researcher->researcher_id)
-            ->assertCount('selectedAuthors', 1);
+        Livewire::test(ResearcherSelector::class)
+            ->call('add', $researcher->researcher_id)
+            ->call('add', $researcher->researcher_id)
+            ->assertCount('selected', 1);
     }
 
     public function test_researchers_page_uses_the_document_column(): void

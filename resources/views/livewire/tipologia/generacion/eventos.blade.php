@@ -177,12 +177,7 @@ new class extends Component {
                     ->orWhere('event_scope', 'ilike', $like)
                     ->orWhereHas('hostInstitution', fn($q) => $q->where('institution_name', 'ilike', $like))
                     ->orWhereHas('originInstitution', fn($q) => $q->where('institution_name', 'ilike', $like))
-                    ->orWhereHas(
-                        'researchers',
-                        fn($q) => $q
-                            ->where('name_1', 'ilike', $like)
-                            ->orWhere('last_name_1', 'ilike', $like)
-                    );
+                    ->orWhereHas('researchers', fn($q) => $q->named($term));
             })
             ->orderByDesc('event_id')
             ->paginate(10);
@@ -289,7 +284,7 @@ new class extends Component {
 
     {{-- Conferencistas --}}
     <div>
-        <livewire:eventos.conferencista-selector wire:model="selectedSpeakers" />
+        <livewire:researcher-selector wire:model="selectedSpeakers" :for-event="true" />
         <x-input-error :messages="collect($errors->get('selectedSpeakers.*'))->flatten()->unique()->all()" class="mt-2" />
     </div>
 
