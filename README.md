@@ -118,6 +118,10 @@ Una publicación se registra desde tres formularios: Registro general, Artículo
 - El artículo exige la revista y el libro exige el ISBN y el tipo de libro. Los autores y el DOI pueden quedar pendientes.
 - Si una publicación cambia de tipo, los datos que el tipo nuevo no usa se borran. Antes de guardar, un aviso dice cuáles son y hay que aceptarlo.
 
+## Eventos
+
+Los eventos se registran en "Divulgación pública de la ciencia". Cada persona tiene su tipo de participación (Ponente, Asistente u Organizador) y, si es ponente, puede llevar el título de su ponencia. Editar un evento conserva las participaciones que no se tocan. El título se ve en la ficha del investigador.
+
 ## Campos de los tipos de publicación
 
 Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes y administradores crean tipos; un docente solo configura los suyos. Artículo y Libro son tipos del sistema: su nombre y sus campos de base (revista, DOI, ISBN, editorial...) no cambian, y solo el Administrador les agrega o quita campos adicionales. Vienen con "Indexación" en Artículo y "E-ISBN" en Libro.

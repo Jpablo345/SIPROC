@@ -34,15 +34,34 @@
 
     <div class="mt-4 space-y-2">
         @forelse ($selectedSpeakers as $index => $speaker)
-            <div class="flex items-center justify-between rounded-xl border border-siproc-line bg-white px-4 py-3">
-                <div class="min-w-0">
-                    <div class="font-semibold text-siproc-ink">{{ $index + 1 }}. {{ $speaker['name'] }}</div>
-                    <div class="text-xs text-slate-500">{{ $speaker['group'] ?? 'Sin grupo' }}</div>
+            {{-- La clave lleva el índice: al quitar a alguien, los campos siguientes se enlazan a su nueva posición. --}}
+            <div wire:key="speaker-{{ $speaker['researcher_id'] }}-{{ $index }}"
+                class="rounded-xl border border-siproc-line bg-white px-4 py-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-siproc-ink">{{ $index + 1 }}. {{ $speaker['name'] }}</div>
+                        <div class="text-xs text-slate-500">{{ $speaker['group'] ?? 'Sin grupo' }}</div>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <select wire:model="selectedSpeakers.{{ $index }}.participation_type" class="field"
+                            aria-label="Tipo de participación de {{ $speaker['name'] }}">
+                            @if (! ($speaker['participation_type'] ?? null))
+                                <option value="">Sin definir</option>
+                            @endif
+                            @foreach (\App\Models\ResearcherEvent::TYPES as $type)
+                                <option value="{{ $type }}">{{ $type }}</option>
+                            @endforeach
+                        </select>
+                        <button type="button" wire:click="quitar({{ $index }})" class="btn btn-sm btn-danger">
+                            Quitar
+                        </button>
+                    </div>
                 </div>
-                <button type="button" wire:click="quitar({{ $index }})"
-                    class="shrink-0 btn btn-sm btn-danger">
-                    Quitar
-                </button>
+                <div x-data x-show="$wire.selectedSpeakers[{{ $index }}]?.participation_type === 'Ponente'" class="mt-3">
+                    <x-input-label for="presentation_title_{{ $index }}" :value="'Título de la ponencia (opcional)'" class="form-label" />
+                    <x-text-input id="presentation_title_{{ $index }}" type="text" maxlength="500" class="mt-2 block w-full"
+                        wire:model="selectedSpeakers.{{ $index }}.presentation_title" />
+                </div>
             </div>
         @empty
             <div
