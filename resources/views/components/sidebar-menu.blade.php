@@ -28,7 +28,6 @@
                         ['label' => 'Libros de investigación', 'route' => 'tipologia.generacion.libros'],
                         ['label' => 'Capítulos de libro', 'route' => 'tipologia.generacion.capitulos'],
                         ['label' => 'Trabajos en eventos', 'route' => 'tipologia.generacion.trabajos'],
-                        ['label' => 'Otras publicaciones', 'route' => 'tipologia.generacion.otras'],
                     ],
                 ],
                 ['label' => 'Desarrollo tecnológico e innovación', 'route' => 'tipologia.desarrollo', 'icon' => 'cpu-chip'],

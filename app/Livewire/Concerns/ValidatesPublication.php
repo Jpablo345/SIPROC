@@ -5,7 +5,7 @@ namespace App\Livewire\Concerns;
 /**
  * Reglas comunes de publicación y autores, alineadas con las columnas de
  * publication y researcher_publication. Las usan los formularios de
- * artículos, libros, otras publicaciones y FormularioPublicacion.
+ * artículos y libros, y FormularioPublicacion.
  */
 trait ValidatesPublication
 {

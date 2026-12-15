@@ -49,7 +49,6 @@ class AuthorizationTest extends TestCase
             '/estructura/instituciones',
             '/tipologia/generacion/articulos-cientificos',
             '/tipologia/generacion/libros-investigacion',
-            '/tipologia/generacion/otras-publicaciones',
             '/tipologia/divulgacion-publica',
             '/tipologia/desarrollo-tecnologico',
         ] as $url) {
@@ -63,6 +62,14 @@ class AuthorizationTest extends TestCase
 
         $this->get('/send-email')->assertNotFound();
         $this->actingAs($user)->get('/tipologia/generacion/eventos')->assertNotFound();
+    }
+
+    public function test_old_other_publications_page_redirects_to_the_general_list(): void
+    {
+        $user = User::factory()->withRole('Estudiante')->create();
+
+        $this->actingAs($user)->get('/tipologia/generacion/otras-publicaciones')->assertRedirect('/publicaciones');
+        $this->actingAs($user)->get('/publicaciones')->assertDontSee('Otras publicaciones');
     }
 
     // ─── Policy de registros propios ────────────────────────────────────────

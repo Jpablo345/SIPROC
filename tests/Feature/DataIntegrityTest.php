@@ -84,13 +84,19 @@ class DataIntegrityTest extends TestCase
 
     public function test_javascript_urls_are_rejected_by_validation(): void
     {
-        foreach (['articulos-cientificos', 'libros-investigacion', 'otras-publicaciones'] as $component) {
+        foreach (['articulos-cientificos', 'libros-investigacion'] as $component) {
             Volt::test("tipologia.generacion.{$component}")
                 ->set('title', 'Título')
                 ->set('url', 'javascript:alert(1)')
                 ->call('save')
                 ->assertHasErrors('url');
         }
+
+        Livewire::test(FormularioPublicacion::class)
+            ->set('title', 'Título')
+            ->set('url', 'javascript:alert(1)')
+            ->call('guardar')
+            ->assertHasErrors('url');
 
         $this->assertDatabaseCount('publication', 0);
     }
