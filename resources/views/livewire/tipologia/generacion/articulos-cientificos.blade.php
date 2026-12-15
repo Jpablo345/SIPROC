@@ -220,7 +220,10 @@ new class extends Component {
         </div>
     </div>
 
-    <livewire:publicaciones.autores-selector wire:model="selectedAuthors" />
+    <div>
+        <livewire:researcher-selector wire:model="selectedAuthors" />
+        <x-input-error :messages="collect($errors->get('selectedAuthors.*'))->flatten()->unique()->all()" class="mt-2" />
+    </div>
 
     {{-- ═══════════════════════════════════════════════════════════
     TABLA

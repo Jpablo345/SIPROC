@@ -126,12 +126,8 @@ new class extends Component {
             ->with(['researchGroup.institution', 'institution'])
             ->when($term !== '', function ($query) use ($term) {
                 $like = '%' . $term . '%';
-                $query->where(function ($inner) use ($like) {
-                    $inner->where('document', 'ilike', $like)
-                        ->orWhere('name_1', 'ilike', $like)
-                        ->orWhere('name_2', 'ilike', $like)
-                        ->orWhere('last_name_1', 'ilike', $like)
-                        ->orWhere('last_name_2', 'ilike', $like)
+                $query->where(function ($inner) use ($term, $like) {
+                    $inner->search($term)
                         ->orWhere('email', 'ilike', $like)
                         ->orWhere('phone', 'ilike', $like)
                         ->orWhereHas('researchGroup', function ($group) use ($like) {

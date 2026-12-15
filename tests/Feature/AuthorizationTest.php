@@ -2,10 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Eventos\ConferencistaSelector;
 use App\Livewire\Eventos\InstitucionSelector;
-use App\Livewire\Publicaciones\AutoresSelector;
 use App\Livewire\Publicaciones\IndexPublicaciones;
+use App\Livewire\ResearcherSelector;
 use App\Models\Institution;
 use App\Models\Publication;
 use App\Models\ResearchGroup;
@@ -154,12 +153,12 @@ class AuthorizationTest extends TestCase
         $researcherData = ['researcherForm.name_1' => 'Ana', 'researcherForm.last_name_1' => 'Paz', 'researcherForm.create_group' => true,
             'researcherForm.group_code' => 'COL999', 'researcherForm.group_name' => 'Grupo X'];
 
-        foreach ([AutoresSelector::class, ConferencistaSelector::class] as $component) {
-            $test = Livewire::test($component);
+        foreach ([false, true] as $forEvent) {
+            $test = Livewire::test(ResearcherSelector::class, ['forEvent' => $forEvent]);
             foreach ($researcherData as $field => $value) {
                 $test->set($field, $value);
             }
-            $test->call('crearYSeleccionar')->assertDispatched('permission-denied');
+            $test->call('createResearcher')->assertDispatched('permission-denied');
         }
 
         Livewire::test(InstitucionSelector::class, ['target' => 'host'])
@@ -176,7 +175,7 @@ class AuthorizationTest extends TestCase
     {
         $this->actingAs(User::factory()->withRole('Estudiante')->create());
 
-        Livewire::test(AutoresSelector::class)
+        Livewire::test(ResearcherSelector::class)
             ->set('researcherForm.name_1', 'Ana')
             ->set('researcherForm.name_2', 'María')
             ->set('researcherForm.last_name_1', 'Paz')
@@ -184,9 +183,9 @@ class AuthorizationTest extends TestCase
             ->set('researcherForm.create_group', true)
             ->set('researcherForm.group_code', 'COL999')
             ->set('researcherForm.group_name', 'Grupo X')
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasNoErrors()
-            ->assertCount('selectedAuthors', 1);
+            ->assertCount('selected', 1);
 
         $this->assertDatabaseHas('researcher', [
             'name_1' => 'Ana', 'name_2' => 'María', 'last_name_1' => 'Paz', 'last_name_2' => 'Gómez', 'cod_minciencias' => 'COL999',

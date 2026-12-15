@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Eventos\ConferencistaSelector;
+use App\Livewire\ResearcherSelector;
 use App\Models\Event;
 use App\Models\Researcher;
 use App\Models\User;
@@ -148,10 +148,10 @@ class EventFormTest extends TestCase
 
     public function test_the_selector_adds_people_as_speakers_only_once(): void
     {
-        Livewire::test(ConferencistaSelector::class)
-            ->call('agregar', $this->ana->researcher_id)
-            ->call('agregar', $this->ana->researcher_id)
-            ->assertSet('selectedSpeakers', [$this->speaker($this->ana)])
+        Livewire::test(ResearcherSelector::class, ['forEvent' => true])
+            ->call('add', $this->ana->researcher_id)
+            ->call('add', $this->ana->researcher_id)
+            ->assertSet('selected', [$this->speaker($this->ana)])
             ->assertSee('Título de la ponencia');
     }
 

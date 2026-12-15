@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SearchText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -76,22 +77,28 @@ class Researcher extends Model
         return ($this->institution ?? $this->researchGroup?->institution)?->institution_name;
     }
 
-    /**
-     * Búsqueda de los selectores: por id exacto (si es numérico), documento o nombres.
-     */
+    /** Por nombre: cada palabra debe estar en algún nombre o apellido, en cualquier orden y sin importar las tildes. */
+    public function scopeNamed(Builder $query, string $term): Builder
+    {
+        $name = SearchText::sql("concat_ws(' ', researcher.name_1, researcher.name_2, researcher.last_name_1, researcher.last_name_2)");
+
+        return $query->where(function (Builder $words) use ($term, $name) {
+            foreach (SearchText::words($term) as $word) {
+                $words->whereRaw("{$name} like ?", ["%{$word}%"]);
+            }
+        });
+    }
+
+    /** Por nombre, por documento o por id exacto (si es numérico). */
     public function scopeSearch(Builder $query, string $term): Builder
     {
-        $like = '%' . $term . '%';
+        $term = trim($term);
 
-        return $query->where(function (Builder $inner) use ($term, $like) {
+        return $query->where(fn (Builder $inner) => $inner
+            ->named($term)
+            ->orWhere('document', 'ilike', "%{$term}%")
             // researcher_id es bigint: ilike sobre él falla en PostgreSQL, se compara exacto.
-            $inner->when(ctype_digit($term), fn (Builder $q) => $q->orWhere('researcher_id', (int) $term))
-                ->orWhere('document', 'ilike', $like)
-                ->orWhere('name_1', 'ilike', $like)
-                ->orWhere('name_2', 'ilike', $like)
-                ->orWhere('last_name_1', 'ilike', $like)
-                ->orWhere('last_name_2', 'ilike', $like);
-        });
+            ->when(ctype_digit($term), fn (Builder $q) => $q->orWhere('researcher_id', (int) $term)));
     }
 
     /**

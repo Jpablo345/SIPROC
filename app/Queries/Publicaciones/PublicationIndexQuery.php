@@ -37,17 +37,7 @@ class PublicationIndexQuery
                     $groupQuery->where('cod_minciencias', $group);
                 });
             })
-            ->when($author !== '', function (Builder $query) use ($author): void {
-                $like = "%{$author}%";
-
-                $query->whereHas('researchers', function (Builder $authorQuery) use ($like): void {
-                    $authorQuery->where(fn (Builder $names) => $names
-                        ->where('name_1', 'ilike', $like)
-                        ->orWhere('name_2', 'ilike', $like)
-                        ->orWhere('last_name_1', 'ilike', $like)
-                        ->orWhere('last_name_2', 'ilike', $like));
-                });
-            })
+            ->when($author !== '', fn (Builder $query) => $query->whereHas('researchers', fn (Builder $authors) => $authors->named($author)))
             ->orderByDesc('publication_id');
     }
 
@@ -63,9 +53,7 @@ class PublicationIndexQuery
         return $ids()->where('title', 'ilike', $like)
             ->union($ids()->where('scope', 'ilike', $like))
             ->union($ids()->whereIn('type_id', PublicationType::where('type_name', 'ilike', $like)->select('type_id')))
-            ->union($ids()->whereHas('researchers', fn (Builder $query) => $query->where(
-                fn (Builder $names) => $names->where('name_1', 'ilike', $like)->orWhere('last_name_1', 'ilike', $like)
-            )))
+            ->union($ids()->whereHas('researchers', fn (Builder $authors) => $authors->named($term)))
             ->union($ids()
                 // Filtro previo que sí usa el índice. Las comillas y barras van escapadas en el JSON, así que con ellas se omite.
                 ->when(strpbrk($term, '"\\') === false, fn (Builder $query) => $query->whereRaw('extra_attributes::text ILIKE ?', [$like]))

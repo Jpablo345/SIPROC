@@ -11,8 +11,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Form;
 
 /**
- * Formulario "crear investigador" compartido por los selectores de autores,
- * de conferencistas y el formulario de publicaciones. Los campos se pintan
+ * Formulario "crear investigador" de ResearcherSelector. Los campos se pintan
  * con el componente <x-researcher-form-fields>.
  */
 class ResearcherForm extends Form

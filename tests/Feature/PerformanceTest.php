@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Livewire\Dashboard;
-use App\Livewire\Publicaciones\AutoresSelector;
 use App\Livewire\Publicaciones\FormularioPublicacion;
+use App\Livewire\ResearcherSelector;
 use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
@@ -15,7 +15,6 @@ use App\Queries\Publicaciones\PublicationIndexQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -98,38 +97,29 @@ class PerformanceTest extends TestCase
             $this->assertEmpty($this->selectsFrom($table, $opening), "Al abrir no se debe consultar $table.");
         }
 
-        $modal = $this->queriesOf(fn () => $form->call('abrirModal')->assertSee('Grupo de prueba'));
+        $modal = $this->queriesOf(fn () => Livewire::test(ResearcherSelector::class)->call('openResearcherForm')->assertSee('Grupo de prueba'));
         $this->assertNotEmpty($this->selectsFrom('research_group', $modal));
         $this->assertCount(1, $this->selectsFrom('institution', $modal));
 
         $form->set('type_id', $book->type_id)->assertSee('Tipo de libro');
     }
 
-    #[DataProvider('authorSelectors')]
-    public function test_creating_a_researcher_from_the_modal_adds_it_and_closes(string $component, string $modal): void
+    public function test_creating_a_researcher_from_the_modal_adds_it_and_closes(): void
     {
         $group = ResearchGroup::factory()->create();
 
-        Livewire::test($component)
-            ->call('abrirModal')
+        Livewire::test(ResearcherSelector::class)
+            ->call('openResearcherForm')
             ->assertSee($group->group_name)
             ->set('researcherForm.name_1', 'Marta')
             ->set('researcherForm.last_name_1', 'Ruiz')
             ->set('researcherForm.cod_minciencias', $group->cod_minciencias)
-            ->call('crearYSeleccionar')
+            ->call('createResearcher')
             ->assertHasNoErrors()
             // El modal compara el detalle del evento con su nombre, así que va sin clave.
-            ->assertDispatched('close-modal', $modal)
+            ->assertDispatched('close-modal', 'crear-investigador')
             ->assertSet('showResearcherForm', false)
-            ->assertSet('selectedAuthors.0.name', 'Marta Ruiz');
-    }
-
-    public static function authorSelectors(): array
-    {
-        return [
-            'formulario de publicación' => [FormularioPublicacion::class, 'crear-investigador'],
-            'selector de Tipología' => [AutoresSelector::class, 'crear-investigador-modal'],
-        ];
+            ->assertSet('selected.0.name', 'Marta Ruiz');
     }
 
     // ─── Búsqueda ───────────────────────────────────────────────────────────
