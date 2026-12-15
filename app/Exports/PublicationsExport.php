@@ -2,18 +2,13 @@
 
 namespace App\Exports;
 
-use App\Exports\Sheets\ArticulosSheet;
-use App\Exports\Sheets\LibrosSheet;
-use App\Exports\Sheets\TipoPublicacionSheet;
-use App\Support\PublicationsByType;
+use App\Exports\Report\PublicationReport;
+use App\Exports\Report\ReportSection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
-/**
- * Una hoja por tipo de publicación: artículos, libros y cada tipo creado por los usuarios.
- * Los tipos sin publicaciones no generan hoja.
- */
+/** Excel del reporte de publicaciones: una hoja por sección. */
 class PublicationsExport implements WithMultipleSheets
 {
     /** Límite de Excel para el nombre de una hoja. */
@@ -23,27 +18,17 @@ class PublicationsExport implements WithMultipleSheets
 
     public function sheets(): array
     {
-        $groups = PublicationsByType::from($this->publications);
-        $sheets = [];
-
         // Un libro de Excel necesita al menos una hoja: sin resultados queda la de artículos con su cabecera.
-        if ($groups->articles->isNotEmpty() || $this->publications->isEmpty()) {
-            $sheets[] = new ArticulosSheet($groups->articles);
-        }
+        $sections = PublicationReport::from($this->publications)->sections
+            ->whenEmpty(fn () => collect([ReportSection::articles(collect())]));
+        $titles = [];
 
-        if ($groups->books->isNotEmpty()) {
-            $sheets[] = new LibrosSheet($groups->books);
-        }
-
-        $titles = array_map(fn ($sheet) => Str::lower($sheet->title()), $sheets);
-
-        foreach ($groups->types as $group) {
-            $title = $this->uniqueTitle($group['name'], $titles);
+        return $sections->map(function (ReportSection $section) use (&$titles) {
+            $title = $this->uniqueTitle($section->title, $titles);
             $titles[] = Str::lower($title);
-            $sheets[] = new TipoPublicacionSheet($group['publications'], $title);
-        }
 
-        return $sheets;
+            return new PublicationSheet($section, $title);
+        })->all();
     }
 
     /**

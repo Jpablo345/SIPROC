@@ -24,7 +24,7 @@ class FichaPublicacion extends Component
 
     public function render()
     {
-        $autores = $this->publication->researchers->sortBy(fn ($r) => $r->pivot->author_order ?? 999)->values();
+        $autores = $this->publication->authors;
 
         return view('livewire.fichas.publicacion', [
             'autores' => $autores,

@@ -283,7 +283,7 @@ new class extends Component {
                             <td class="px-4 py-3 text-slate-600">
                                 @if($book->publication && $book->publication->researchers->isNotEmpty())
                                                 {{ 
-                                                                                                                        $book->publication->researchers
+                                                                                                                        $book->publication->authors
                                     ->pluck('full_name')
                                     ->implode(', ') 
                                                                                                                     }}
