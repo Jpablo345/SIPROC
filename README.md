@@ -128,13 +128,13 @@ Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes
 
 ## Exportaciones
 
-El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes.
+El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes. Durante el PDF el límite de memoria sube a 256 MB si el de PHP es menor.
 
-Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Los tipos sin publicaciones no aparecen. El reparto está en `App\Support\PublicationsByType`.
+Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Los tipos sin publicaciones no aparecen. El reparto está en `App\Exports\Report\PublicationReport`, y las columnas de cada tipo, con su valor y su ancho en los dos formatos, en `App\Exports\Report\ReportSection`: un dato nuevo se agrega ahí.
 
-En el Excel cada autor ocupa una fila. Los datos de la publicación se combinan sobre las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten. La hoja base es `App\Exports\Sheets\PublicationSheet`.
+En el Excel cada autor ocupa una fila. Los datos de la publicación se combinan sobre las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten. La hoja es `App\Exports\PublicationSheet`. En el PDF los autores van en una sola celda, uno por línea, con su filiación entre paréntesis.
 
-La filiación institucional de un autor es la institución de su grupo. Si trabaja en otra, se elige en el campo "Filiación institucional" del investigador, y esa es la que sale en el Excel, las fichas y los listados (`Researcher::$affiliation`).
+La filiación institucional de un autor es la institución de su grupo. Si trabaja en otra, se elige en el campo "Filiación institucional" del investigador, y esa es la que sale en el Excel, el PDF, las fichas y los listados (`Researcher::$affiliation`).
 
 ## Caché y búsqueda
 

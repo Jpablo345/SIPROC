@@ -178,7 +178,7 @@
 
                 @forelse ($this->publications as $publication)
                     @php
-                        $authors = $publication->researchers->sortBy(fn ($r) => $r->pivot->author_order ?? 999);
+                        $authors = $publication->authors;
                         $authorNames = $authors->map(fn ($r) => trim(implode(' ', array_filter([
                             $r->name_1, $r->name_2, $r->last_name_1, $r->last_name_2,
                         ]))))->filter()->values();

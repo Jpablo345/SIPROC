@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Exports\PublicationsExport;
+use App\Exports\Report\PublicationReport;
+use App\Livewire\Publicaciones\IndexPublicaciones;
 use App\Models\Article;
 use App\Models\Book;
 use App\Models\Institution;
@@ -10,10 +12,12 @@ use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\Researcher;
 use App\Models\ResearchGroup;
+use App\Models\User;
 use App\Queries\Publicaciones\PublicationIndexQuery;
-use App\Support\PublicationsByType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Livewire\Livewire;
+use Livewire\Volt\Volt;
 use Maatwebsite\Excel\Excel as Format;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -143,11 +147,7 @@ class PublicationExportTest extends TestCase
         Article::factory()->create();
         Book::factory()->create();
 
-        $publications = $this->publications();
-        $html = view('exports.publications-pdf', [
-            'publications' => $publications,
-            'byType' => PublicationsByType::from($publications),
-        ])->render();
+        $html = $this->pdfHtml();
 
         $this->assertStringContainsString('<div class="section-title">TESIS</div>', $html);
         $this->assertStringContainsString('<div class="section-title">PATENTE</div>', $html);
@@ -155,6 +155,99 @@ class PublicationExportTest extends TestCase
         $this->assertStringContainsString('Marta Ruiz', $html);
         $this->assertStringNotContainsStringIgnoringCase('configurables', $html);
         $this->assertStringContainsString('| Artículos: 1', $html);
+    }
+
+    public function test_pdf_shows_every_author_with_affiliation_and_the_full_texts(): void
+    {
+        $ufpso = Institution::factory()->create(['institution_name' => 'UFPSO']);
+        $uptc = Institution::factory()->create(['institution_name' => 'UPTC']);
+        $group = ResearchGroup::factory()->create(['group_name' => 'Ingeniería de Software y Sistemas de Información', 'institution_id' => $ufpso->institution_id]);
+        $title = 'Accesibilidad web en <portales> institucionales de educación superior en Colombia entre 2016 y 2026';
+        $url = 'https://revistas.ufpso.edu.co/index.php/ingenio/article/view/1200';
+        $publication = Article::factory()->create()->publication;
+        $publication->update(['title' => $title, 'url' => $url]);
+
+        // Se guardan en otro orden: el que manda es author_order. Nora no tiene grupo ni institución.
+        $this->author($publication, 4, 'Nora', null, null);
+        $this->author($publication, 1, 'Ana', $group, null);
+        $this->author($publication, 3, 'Hugo', $group, $uptc);
+        $this->author($publication, 2, 'Luis', $group, null);
+
+        $html = $this->pdfHtml();
+
+        $this->assertStringContainsString('• Ana Cárdenas Villamizar (UFPSO)<br>• Luis Cárdenas Villamizar (UFPSO)<br>• Hugo Cárdenas Villamizar (UPTC)<br>• Nora Cárdenas Villamizar', $html);
+        $this->assertStringNotContainsString('Nora Cárdenas Villamizar (', $html);
+        $this->assertStringContainsString(e($title), $html);
+        $this->assertStringContainsString($group->group_name, $html);
+        $this->assertStringNotContainsString('• '.$group->group_name, $html); // es un solo grupo
+        $this->assertStringContainsString('href="'.$url.'"', $html);
+    }
+
+    /** El Excel y el PDF leen la misma sección: un dato no puede estar en uno y faltar en el otro. */
+    public function test_excel_and_pdf_report_the_same_data(): void
+    {
+        $type = $this->typeWithField('Tesis', 'director', 'Director');
+        $thesis = Publication::factory()->create(['type_id' => $type->type_id, 'country_publication' => 'Uruguay', 'extra_attributes' => ['director' => 'Marta Ruiz']]);
+        $this->author($thesis, 1, 'Ana', ResearchGroup::factory()->create(['group_name' => 'GITYD']), Institution::factory()->create(['institution_name' => 'UPTC']));
+        Article::factory()->create(['doi' => '10.22484/siproc.2023.026']);
+        Book::factory()->create(['editorial' => 'Editorial Universidad de Pamplona y Ediciones UFPSO']);
+
+        $html = $this->pdfHtml();
+        $values = collect($this->excel()->getAllSheets())
+            ->flatMap(fn ($sheet) => collect($sheet->toArray())->skip(1)->flatMap(fn ($row) => array_slice($row, 1)))
+            ->filter()->unique()->reject(fn ($value) => $value === '—');
+
+        $this->assertGreaterThan(20, $values->count());
+        $this->assertContains('Uruguay', $values);
+        $this->assertContains('UPTC', $values);
+        foreach ($values as $value) {
+            $this->assertStringContainsStringIgnoringCase(e($value), $html);
+        }
+    }
+
+    public function test_lists_show_authors_in_signing_order(): void
+    {
+        $this->actingAs(User::factory()->withRole('Administrador')->create());
+        $article = Article::factory()->create()->publication;
+        $book = Book::factory()->create()->publication;
+
+        foreach ([$article, $book] as $publication) {
+            $this->author($publication, 2, 'Luis', null, null);
+            $this->author($publication, 1, 'Ana', null, null);
+        }
+
+        foreach (['articulos-cientificos', 'libros-investigacion'] as $screen) {
+            Volt::test("tipologia.generacion.{$screen}")->assertSee('Ana Cárdenas Villamizar, Luis Cárdenas Villamizar');
+        }
+    }
+
+    public function test_pdf_raises_the_memory_limit_but_never_lowers_it(): void
+    {
+        $this->actingAs(User::factory()->withRole('Administrador')->create());
+        $original = ini_get('memory_limit');
+
+        try {
+            foreach (['255M' => '256M', '512M' => '512M', '-1' => '-1'] as $before => $after) {
+                ini_set('memory_limit', (string) $before);
+                Livewire::test(IndexPublicaciones::class)->call('exportPdf');
+                $this->assertSame($after, ini_get('memory_limit'));
+            }
+        } finally {
+            ini_set('memory_limit', $original);
+        }
+    }
+
+    private function author(Publication $publication, int $order, string $name, ?ResearchGroup $group, ?Institution $institution): void
+    {
+        $publication->researchers()->attach(Researcher::factory()->create([
+            'name_1' => $name, 'name_2' => null, 'last_name_1' => 'Cárdenas', 'last_name_2' => 'Villamizar',
+            'cod_minciencias' => $group?->cod_minciencias, 'institution_id' => $institution?->institution_id,
+        ]), ['author_order' => $order]);
+    }
+
+    private function pdfHtml(): string
+    {
+        return view('exports.publications-pdf', ['report' => PublicationReport::from($this->publications())])->render();
     }
 
     private function publications(): Collection

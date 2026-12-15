@@ -43,11 +43,9 @@ trait EditsPublication
         $this->fill($publication->only(['title', 'publication_year', 'scope', 'country_publication', 'url']));
         $this->fillTypeData($publication);
 
-        $this->selectedAuthors = $publication->researchers
-            ->sortBy(fn (Researcher $researcher) => $researcher->pivot->author_order ?? 999)
+        $this->selectedAuthors = $publication->authors
             ->map(fn (Researcher $researcher) => $researcher->toOption())
-            ->values()
-            ->toArray();
+            ->all();
 
         // Los errores de lo que había antes en el formulario no son de esta publicación.
         $this->resetValidation();

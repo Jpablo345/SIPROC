@@ -6,22 +6,22 @@ use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
 use App\Queries\Publicaciones\PublicationIndexQuery;
-use App\Support\PublicationsByType;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PublicationsExport;
+use App\Exports\Report\PublicationReport;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class IndexPublicaciones extends Component
 {
     use WithPagination;
 
-    /**
-     * Máximo de publicaciones por PDF. DomPDF tarda unos 6 s y usa unos 85 MB con 300 filas;
-     * con 500 ya roza el memory_limit por defecto de PHP (128 MB). Para más, Excel.
-     */
+    /** Máximo de publicaciones por PDF: con 300, DomPDF tarda de 5 a 12 s según los autores. Para más, Excel. */
     public const PDF_MAX_ROWS = 300;
+
+    /** Con 300 publicaciones de varios autores DomPDF pasa de 128 MB, el límite por defecto de PHP. */
+    private const PDF_MEMORY = '256M';
 
     // Filtros existentes
     public string $search = '';
@@ -182,17 +182,24 @@ class IndexPublicaciones extends Component
             return null;
         }
 
-        $publications = $query->get();
+        $this->ensurePdfMemory();
 
-        $pdf = Pdf::loadView('exports.publications-pdf', [
-            'publications' => $publications,
-            'byType' => PublicationsByType::from($publications),
-        ])
+        $pdf = Pdf::loadView('exports.publications-pdf', ['report' => PublicationReport::from($query->get())])
             ->setPaper('a4', 'landscape');
 
         return response()->streamDownload(function () use ($pdf) {
             echo $pdf->output();
         }, 'publicaciones_filtradas.pdf');
+    }
+
+    /** Sube el límite de memoria solo para esta petición. Nunca lo baja. */
+    private function ensurePdfMemory(): void
+    {
+        $limit = ini_parse_quantity(ini_get('memory_limit'));
+
+        if ($limit !== -1 && $limit < ini_parse_quantity(self::PDF_MEMORY)) {
+            ini_set('memory_limit', self::PDF_MEMORY);
+        }
     }
 
     // Obtener datos para los selects de filtros

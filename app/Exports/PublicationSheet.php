@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Exports\Sheets;
+namespace App\Exports;
 
+use App\Exports\Report\ReportColumn;
+use App\Exports\Report\ReportSection;
 use App\Models\Publication;
-use App\Models\PublicationTypeField;
-use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -19,27 +19,21 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Hoja de publicaciones con un autor por fila. Los datos de la publicación se combinan sobre
+ * Hoja del Excel para una sección del reporte, con un autor por fila. Los datos de la publicación se combinan sobre
  * las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten.
  *
  * Extiende StringValueBinder para que todo texto se escriba como texto: un ISBN sin guiones no
  * pasa a notación científica y un título que empieza por "=" no se ejecuta como fórmula.
  */
-abstract class PublicationSheet extends StringValueBinder implements FromArray, WithColumnWidths, WithCustomValueBinder, WithHeadings, WithStyles, WithTitle
+class PublicationSheet extends StringValueBinder implements FromArray, WithColumnWidths, WithCustomValueBinder, WithHeadings, WithStyles, WithTitle
 {
-    protected const EMPTY = '—';
+    private const EMPTY = '—';
 
     private const LINE_HEIGHT = 13;
 
     private const MIN_ROW_HEIGHT = 22;
 
     private const MAX_ROW_HEIGHT = 409;
-
-    /** @var Collection<int, PublicationTypeField> */
-    protected Collection $fields;
-
-    /** @var list<array{heading: string, width: int, value: callable(Publication): mixed}>|null */
-    private ?array $columns = null;
 
     /** @var array<string, string> rangos combinados, como los espera PhpSpreadsheet */
     private array $merges = [];
@@ -49,54 +43,20 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
 
     private int $lastRow = 1;
 
-    /** @param  Collection<int, Publication>  $publications  Con researchers.institution, researchers.researchGroup.institution y type.fields cargados. */
-    public function __construct(protected Collection $publications)
+    /** @param  string  $title  Nombre de la hoja. */
+    public function __construct(private ReportSection $section, private string $title)
     {
         $this->setNumericConversion(false);
-
-        // Un campo desactivado solo tiene columna si alguna publicación conserva su valor.
-        $this->fields = $publications->pluck('type')->filter()->unique('type_id')
-            ->flatMap(fn ($type) => $type->fields)
-            ->unique('key')
-            ->filter(fn (PublicationTypeField $field) => $field->active
-                || $publications->contains(fn ($p) => $field->display($p->extra_attributes[$field->key] ?? null) !== null))
-            ->values();
     }
 
-    /**
-     * Columnas entre N° y AUTORES.
-     *
-     * @return list<array{heading: string, width: int, value: callable(Publication): mixed}>
-     */
-    abstract protected function leadingColumns(): array;
-
-    /** Columnas después de FILIACIÓN INSTITUCIONAL. */
-    protected function trailingColumns(): array
+    public function title(): string
     {
-        return [
-            $this->column('PAÍS', 15, fn (Publication $p) => $p->country_publication),
-            $this->column('ENLACE', 35, fn (Publication $p) => $p->url),
-        ];
-    }
-
-    protected function column(string $heading, int $width, callable $value): array
-    {
-        return compact('heading', 'width', 'value');
-    }
-
-    /** Una columna por cada campo configurable del tipo. */
-    protected function fieldColumns(): array
-    {
-        return $this->fields->map(fn (PublicationTypeField $field) => $this->column(
-            mb_strtoupper($field->label),
-            22,
-            fn (Publication $p) => $field->display($p->extra_attributes[$field->key] ?? null),
-        ))->all();
+        return $this->title;
     }
 
     public function headings(): array
     {
-        return array_column($this->columns(), 'heading');
+        return array_map(fn (ReportColumn $column) => $column->heading, $this->columns());
     }
 
     public function columnWidths(): array
@@ -104,7 +64,7 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
         $widths = [];
 
         foreach ($this->columns() as $index => $column) {
-            $widths[Coordinate::stringFromColumnIndex($index + 1)] = $column['width'];
+            $widths[Coordinate::stringFromColumnIndex($index + 1)] = $column->width;
         }
 
         return $widths;
@@ -114,7 +74,7 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
     {
         $rows = [];
 
-        foreach ($this->publications->values() as $index => $publication) {
+        foreach ($this->section->publications as $index => $publication) {
             array_push($rows, ...$this->rowsFor($publication, $index + 1));
         }
 
@@ -161,15 +121,18 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
         $sheet->freezePane('A2');
     }
 
+    /** @return list<ReportColumn> Las de autores y la numeración se llenan en rowsFor(). */
     private function columns(): array
     {
-        return $this->columns ??= [
-            $this->column('N°', 6, fn () => null),
-            ...$this->leadingColumns(),
-            $this->column('AUTORES', 40, fn () => null),
-            $this->column('GRUPO DE INVESTIGACIÓN', 28, fn () => null),
-            $this->column('FILIACIÓN INSTITUCIONAL', 28, fn () => null),
-            ...$this->trailingColumns(),
+        $empty = fn () => null;
+
+        return [
+            new ReportColumn('N°', $empty, 6),
+            ...$this->section->before,
+            new ReportColumn('AUTORES', $empty, 40),
+            new ReportColumn('GRUPO DE INVESTIGACIÓN', $empty, 28),
+            new ReportColumn('FILIACIÓN INSTITUCIONAL', $empty, 28),
+            ...$this->section->after,
         ];
     }
 
@@ -177,31 +140,26 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
     private function rowsFor(Publication $publication, int $number): array
     {
         $first = $this->lastRow + 1;
-        $authorColumn = count($this->leadingColumns()) + 1;
-        $shared = array_map(fn (array $column) => $column['value']($publication) ?? self::EMPTY, $this->columns());
+        $columns = $this->columns();
+        $authorColumn = count($this->section->before) + 1;
+        $shared = array_map(fn (ReportColumn $column) => $column->value($publication) ?? self::EMPTY, $columns);
         $shared[0] = $number;
 
-        $authors = $publication->researchers
-            ->sortBy(fn ($author) => $author->pivot->author_order ?? PHP_INT_MAX)
-            ->map(fn ($author) => [
-                $author->full_name ?: self::EMPTY,
-                $author->researchGroup?->group_name ?? self::EMPTY,
-                $author->affiliation ?? self::EMPTY,
-            ])
-            ->values()
-            ->all() ?: [[self::EMPTY, self::EMPTY, self::EMPTY]];
+        $authors = $this->section->authors($publication)
+            ->whenEmpty(fn ($none) => $none->push(['name' => null, 'group' => null, 'affiliation' => null]))
+            ->all();
 
         $rows = array_map(fn (array $author) => array_replace($shared, [
-            $authorColumn => $author[0],
-            $authorColumn + 1 => $author[1],
-            $authorColumn + 2 => $author[2],
+            $authorColumn => $author['name'] ?? self::EMPTY,
+            $authorColumn + 1 => $author['group'] ?? self::EMPTY,
+            $authorColumn + 2 => $author['affiliation'] ?? self::EMPTY,
         ]), $authors);
 
         $total = count($rows);
         $this->lastRow += $total;
         $heights = array_fill($first, $total, self::MIN_ROW_HEIGHT);
 
-        foreach ($this->columns() as $index => $column) {
+        foreach ($columns as $index => $column) {
             $runs = match ($index) {
                 $authorColumn => array_fill(0, $total, 1),
                 $authorColumn + 1, $authorColumn + 2 => $this->runs(array_column($rows, $index)),
@@ -211,7 +169,7 @@ abstract class PublicationSheet extends StringValueBinder implements FromArray, 
 
             foreach ($runs as $length) {
                 $this->merge($index, $row, $length);
-                $height = $this->textHeight((string) $rows[$row - $first][$index], $column['width']) / $length;
+                $height = $this->textHeight((string) $rows[$row - $first][$index], $column->width) / $length;
 
                 for ($i = $row; $i < $row + $length; $i++) {
                     $heights[$i] = max($heights[$i], $height);

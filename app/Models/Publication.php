@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 use App\Models\Concerns\HasCreator;
 
 class Publication extends Model
@@ -32,6 +33,16 @@ class Publication extends Model
         return [
             'extra_attributes' => 'array',
         ];
+    }
+
+    /**
+     * Los investigadores en el orden en que firman. Requiere cargar researchers.
+     *
+     * @return Collection<int, Researcher>
+     */
+    public function getAuthorsAttribute(): Collection
+    {
+        return $this->researchers->sortBy(fn (Researcher $author) => $author->pivot->author_order ?? PHP_INT_MAX)->values();
     }
 
     /**
