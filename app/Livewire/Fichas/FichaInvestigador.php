@@ -4,6 +4,7 @@ namespace App\Livewire\Fichas;
 
 use App\Livewire\Dashboard;
 use App\Models\Researcher;
+use App\Support\Quartile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -34,7 +35,7 @@ class FichaInvestigador extends Component
             'indicadores' => [
                 ['titulo' => 'Publicaciones', 'valor' => $publicaciones->count()],
                 ['titulo' => 'Artículos', 'valor' => $publicaciones->filter(fn ($p) => $p->article)->count()],
-                ['titulo' => 'En revistas Q1 y Q2', 'valor' => $publicaciones->filter(fn ($p) => in_array($p->article?->journal?->category, ['Q1', 'Q2'], true))->count()],
+                ['titulo' => 'En revistas Q1 y Q2', 'valor' => $publicaciones->filter(fn ($p) => in_array($p->article?->journal?->category, Quartile::TOP, true))->count()],
                 ['titulo' => 'Eventos', 'valor' => $this->researcher->events->count()],
             ],
             'grafica' => $this->graficaAnios($publicaciones),

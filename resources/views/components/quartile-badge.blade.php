@@ -1,4 +1,4 @@
-{{-- Insignia del cuartil de una revista (Q1 a Q5). No muestra nada si la revista no tiene cuartil. --}}
+{{-- Insignia del cuartil de una revista (Q1 a Q4). No muestra nada si la revista no tiene cuartil. --}}
 @props(['category' => null])
 
 @if ($clase = \App\Support\Quartile::badgeClass($category))

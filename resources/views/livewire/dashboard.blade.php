@@ -205,6 +205,7 @@
                     </table>
                 </div>
                 <p class="px-5 py-3 text-xs text-slate-600 sm:px-6 dark:text-gray-400">
+                    Un producto con autores de varios grupos cuenta en cada uno.
                     "Por completar" cuenta los artículos del grupo sin DOI o en una revista sin categoría.
                 </p>
             @endif

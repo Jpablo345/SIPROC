@@ -138,6 +138,8 @@ La filiación institucional de un autor es la institución de su grupo. Si traba
 
 ## Caché y búsqueda
 
+Los conteos del dashboard y de la ficha de grupo salen de `App\Queries\Produccion\ProductionIndicators`, que recibe el año y el grupo y decide qué cuenta cada número. Un producto con autores de varios grupos cuenta en cada uno. Los cuartiles válidos (Q1 a Q4) están en `App\Support\Quartile`; cualquier otro valor guardado en una revista cuenta como "Sin categoría".
+
 Los datos del dashboard se guardan en caché (`App\Support\DashboardCache`) y se recalculan cuando la aplicación escribe en alguna de sus tablas. Si cambias datos directamente en PostgreSQL, el dashboard puede tardar hasta 5 minutos en mostrarlos; `php artisan cache:clear` lo actualiza enseguida.
 
 La búsqueda de publicaciones usa índices de la extensión `pg_trgm`, que viene con PostgreSQL y la activa la migración.

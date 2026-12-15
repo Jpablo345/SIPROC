@@ -3,6 +3,7 @@
 namespace App\Livewire\Publicaciones;
 
 use App\Models\Journal;
+use App\Support\Quartile;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -49,20 +50,20 @@ class Journals extends Component
             // Al editar el ISSN no se modifica (es la clave primaria), así que solo se valida unicidad al crear.
             'journal_issn' => ['required', 'string', 'max:20', Rule::unique('journal', 'journal_issn')->ignore($this->editingId, 'journal_issn')],
             'journal_name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:10'],
+            'category' => ['nullable', Rule::in(Quartile::ALL)],
         ], [
             'journal_issn.required' => 'El ISSN es obligatorio.',
             'journal_issn.max' => 'El ISSN no puede superar 20 caracteres.',
             'journal_issn.unique' => 'Ya existe una revista con ese ISSN.',
             'journal_name.required' => 'El nombre de la revista es obligatorio.',
             'journal_name.max' => 'El nombre no puede superar 255 caracteres.',
-            'category.max' => 'La categoría no puede superar 10 caracteres.',
+            'category.in' => 'Elige una categoría de la lista.',
         ]);
 
         $data = [
             'journal_issn' => trim($this->journal_issn),
             'journal_name' => trim($this->journal_name),
-            'category' => trim($this->category) ?: null,
+            'category' => $this->category ?: null,
         ];
 
         if ($this->editingId) {
