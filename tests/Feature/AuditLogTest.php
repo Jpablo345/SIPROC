@@ -76,13 +76,14 @@ class AuditLogTest extends TestCase
         $journal = Journal::factory()->create(['journal_name' => 'Revista Ingenio']);
         [$ana, $luis] = [$this->researcher('Ana', 'Díaz'), $this->researcher('Luis', 'Peña')];
         $save = fn (?int $id, string $doi, Researcher ...$authors) => app(SavePublicationAction::class)->execute(
-            publicationData: ['title' => 'Redes', 'type_id' => $type->type_id],
-            articleData: ['journal_issn' => $journal->journal_issn, 'doi' => $doi],
-            bookData: [],
-            selectedAuthors: array_map(fn (Researcher $r) => ['researcher_id' => $r->researcher_id], $authors),
-            publicationId: $id,
-            isArticle: true,
-            isBook: false,
+            [
+                'title' => 'Redes',
+                'type_id' => $type->type_id,
+                'journal_issn' => $journal->journal_issn,
+                'doi' => $doi,
+                'selectedAuthors' => array_map(fn (Researcher $r) => ['researcher_id' => $r->researcher_id], $authors),
+            ],
+            $id,
         );
 
         $save(null, '10.1/a', $ana, $luis);

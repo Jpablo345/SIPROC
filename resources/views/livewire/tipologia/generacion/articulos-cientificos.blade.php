@@ -1,41 +1,20 @@
 <?php
 
-use App\Actions\Publicaciones\SavePublicationAction;
-use App\Livewire\Concerns\HandlesDynamicFields;
-use App\Livewire\Concerns\SearchesJournals;
-use App\Livewire\Concerns\ValidatesPublication;
+use App\Livewire\Concerns\EditsPublication;
 use App\Models\Article;
 use App\Models\Publication;
 use App\Models\PublicationType;
-use App\Models\Researcher;
-use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
 new class extends Component {
-    use WithPagination, ValidatesPublication, HandlesDynamicFields, SearchesJournals;
+    use WithPagination, EditsPublication;
 
     public string $search = '';
     public ?int $editingId = null;
 
-    // Campos publicación
-    public string $title = '';
-    public ?string $publication_year = null;
-    public ?string $scope = null;
-    public ?string $country_publication = null;
-    public ?string $url = null;
-
-    // Campos artículo (el buscador de revistas viene de SearchesJournals)
-    public ?string $journal_issn = null;
-    public ?string $doi = null;
-    public string $journalSearch = '';
-    public array $journalResults = [];
-
     // Tipo "Articulo" del sistema, resuelto al montar
     public ?int $articleTypeId = null;
-
-    // Autores
-    public array $selectedAuthors = [];
 
     public function mount(): void
     {
@@ -58,25 +37,11 @@ new class extends Component {
 
     public function edit(int $publicationId): void
     {
-        $article = Article::with(['publication.researchers.researchGroup', 'journal'])->findOrFail($publicationId);
-        $this->authorize('update', $article->publication);
+        $publication = Article::findOrFail($publicationId)->publication;
+        $this->authorize('update', $publication);
 
-        $this->editingId = $article->publication_id;
-        $this->title = $article->publication?->title ?? '';
-        $this->publication_year = $article->publication?->publication_year;
-        $this->scope = $article->publication?->scope;
-        $this->country_publication = $article->publication?->country_publication;
-        $this->url = $article->publication?->url;
-        $this->journal_issn = $article->journal_issn;
-        $this->doi = $article->doi;
-        $this->resetExtra($article->publication?->extra_attributes ?? []);
-        $this->journalSearch = self::journalLabel($article->journal, $article->journal_issn);
-
-        $this->selectedAuthors = $article->publication?->researchers
-            ->sortBy(fn (Researcher $r) => $r->pivot->author_order ?? 999)
-            ->map(fn (Researcher $r) => $r->toOption())
-            ->values()
-            ->toArray() ?? [];
+        $this->editingId = $publication->publication_id;
+        $this->fillPublication($publication);
     }
 
     public function cancelEdit(): void
@@ -84,58 +49,11 @@ new class extends Component {
         $this->resetForm();
     }
 
-    public function save(): void
+    public function save(bool $acceptDataLoss = false): void
     {
-        if ($this->editingId) {
-            $this->authorize('update', Publication::findOrFail($this->editingId));
-        } else {
-            $this->authorize('create', Publication::class);
+        if (! $this->savePublication($this->editingId, $acceptDataLoss, 'save')) {
+            return;
         }
-
-        $dynamic = $this->dynamicValidation($this->editingId);
-
-        $this->validate(
-            [
-                ...$this->publicationRules(),
-                'journal_issn' => ['required', 'string', 'exists:journal,journal_issn'],
-                'doi' => ['nullable', 'string', 'max:200', Rule::unique('article', 'doi')->ignore($this->editingId, 'publication_id')],
-                ...$this->authorRules(),
-                ...$dynamic['rules'],
-            ],
-            [
-                ...$this->publicationMessages(),
-                'journal_issn.required' => 'Selecciona la revista del artículo.',
-                'journal_issn.exists' => 'La revista seleccionada no existe.',
-                'doi.unique' => 'Este DOI ya está registrado en otra publicación.',
-                'doi.max' => 'El DOI no puede superar 200 caracteres.',
-                ...$dynamic['messages'],
-            ],
-            $dynamic['attributes'],
-        );
-
-        // Misma acción que usa el formulario general de Publicaciones.
-        app(SavePublicationAction::class)->execute(
-            publicationData: [
-                'title' => trim($this->title),
-                'publication_year' => $this->publication_year ? trim($this->publication_year) : null,
-                'scope' => $this->scope,
-                'country_publication' => $this->country_publication ? trim($this->country_publication) : null,
-                'url' => $this->url ? trim($this->url) : null,
-                'type_id' => $this->articleTypeId,
-            ],
-            articleData: [
-                'journal_issn' => $this->journal_issn,
-                'doi' => $this->doi ? trim($this->doi) : null,
-            ],
-            bookData: [],
-            selectedAuthors: $this->selectedAuthors,
-            publicationId: $this->editingId,
-            isArticle: true,
-            isBook: false,
-            extraAttributes: $this->extraForStorage(
-                $this->editingId ? Publication::find($this->editingId)?->extra_attributes : null
-            ),
-        );
 
         session()->flash('status', $this->editingId ? 'Artículo actualizado.' : 'Artículo creado.');
         $this->resetForm();
@@ -179,18 +97,7 @@ new class extends Component {
     private function resetForm(): void
     {
         $this->editingId = null;
-        $this->title = '';
-        $this->publication_year = null;
-        $this->scope = null;
-        $this->country_publication = null;
-        $this->url = null;
-        $this->journal_issn = null;
-        $this->doi = null;
-        $this->resetExtra();
-        $this->journalSearch = '';
-        $this->journalResults = [];
-        $this->selectedAuthors = [];
-        $this->resetValidation();
+        $this->clearPublication();
     }
 }; ?>
 

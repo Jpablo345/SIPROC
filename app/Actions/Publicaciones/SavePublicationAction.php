@@ -2,75 +2,186 @@
 
 namespace App\Actions\Publicaciones;
 
+use App\Exceptions\PublicationDataLossException;
 use App\Models\Article;
 use App\Models\Book;
 use App\Models\Publication;
+use App\Models\PublicationType;
 use App\Models\ResearcherPublication;
+use App\Support\DynamicFields\FieldRuleBuilder;
+use App\Support\DynamicFields\FieldValues;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * Registro de una publicación de cualquier tipo: limpia, valida y guarda.
+ *
+ * Es el único lugar con las reglas de una publicación. Los formularios entregan lo que escribió la
+ * persona y aquí se decide, según el tipo, qué es obligatorio y qué se guarda. El permiso lo revisa
+ * quien llama.
+ */
 class SavePublicationAction
 {
-    public function execute(
-        array $publicationData,
-        array $articleData,
-        array $bookData,
-        array $selectedAuthors,
-        ?int $publicationId,
-        bool $isArticle,
-        bool $isBook,
-        ?array $extraAttributes = null,
-    ): void {
-        $publicationData['extra_attributes'] = $extraAttributes;
+    public function __construct(private FieldRuleBuilder $fieldRules) {}
 
-        DB::transaction(function () use (
-            $publicationData,
-            $articleData,
-            $bookData,
-            $selectedAuthors,
-            $publicationId,
-            $isArticle,
-            $isBook,
-        ): void {
+    /**
+     * @param  array  $input  Columnas de publication, article y book, más `extra` (campos del tipo) y
+     *                        `selectedAuthors` (en orden, cada uno con researcher_id). Los datos que no
+     *                        son del tipo elegido se ignoran.
+     * @param  bool  $acceptDataLoss  La persona ya aceptó perder los datos que el tipo nuevo no usa.
+     *
+     * @throws ValidationException Con las mismas claves de $input.
+     * @throws PublicationDataLossException Si se perderían datos y no se ha aceptado. No guarda nada.
+     */
+    public function execute(array $input, ?int $publicationId = null, bool $acceptDataLoss = false): void
+    {
+        $publication = $publicationId ? Publication::findOrFail($publicationId) : new Publication;
+        $input = $this->clean($input);
+        $type = PublicationType::with('fields')->find($input['type_id'] ?? null);
+        $data = $this->validate($input, $type, $publicationId);
+
+        if (! $acceptDataLoss && $losses = $this->losses($publication, $type)) {
+            throw new PublicationDataLossException($type->type_name, $losses);
+        }
+
+        // Los campos desactivados conservan su valor, salvo que la publicación cambie de tipo.
+        $storedExtra = $publication->type_id === $type->type_id ? $publication->extra_attributes : null;
+
+        $publication->fill([
+            'title' => $data['title'],
+            'publication_year' => $data['publication_year'] ?? null,
+            'scope' => $data['scope'] ?? null,
+            'country_publication' => $data['country_publication'] ?? null,
+            'url' => $data['url'] ?? null,
+            'type_id' => $type->type_id,
+            'extra_attributes' => FieldValues::forStorage($type->fields, $input['extra'] ?? [], $storedExtra ?? []),
+        ]);
+
+        DB::transaction(function () use ($publication, $type, $data): void {
             // Los triggers de auditoría juntan en un solo movimiento lo que comparte este identificador.
             $this->setAuditOperation((string) Str::uuid());
 
-            if ($publicationId) {
-                // update() del modelo (no del query builder) para aplicar el cast de extra_attributes.
-                Publication::findOrFail($publicationId)->update($publicationData);
-            } else {
-                $publicationId = Publication::create($publicationData)->publication_id;
-            }
-
-            if ($isArticle) {
-                Book::where('publication_id', $publicationId)->delete();
-                Article::updateOrCreate(
-                    ['publication_id' => $publicationId],
-                    $articleData,
-                );
-            } elseif ($isBook) {
-                Article::where('publication_id', $publicationId)->delete();
-                Book::updateOrCreate(
-                    ['publication_id' => $publicationId],
-                    $bookData,
-                );
-            } else {
-                Article::where('publication_id', $publicationId)->delete();
-                Book::where('publication_id', $publicationId)->delete();
-            }
-
-            ResearcherPublication::where('publication_id', $publicationId)->delete();
-
-            foreach ($selectedAuthors as $index => $author) {
-                ResearcherPublication::create([
-                    'publication_id' => $publicationId,
-                    'researcher_id' => $author['researcher_id'],
-                    'author_order' => $index + 1,
-                ]);
-            }
+            $publication->save();
+            $this->saveTypeData($publication->publication_id, $type, $data);
+            $this->saveAuthors($publication->publication_id, $data['selectedAuthors'] ?? []);
 
             $this->setAuditOperation('');
         });
+    }
+
+    /** Quita espacios sobrantes. Lo vacío queda nulo: dos DOI vacíos no chocan con el índice único. */
+    private function clean(array $input): array
+    {
+        return array_map(function (mixed $value) {
+            $value = is_string($value) ? trim($value) : $value;
+
+            return $value === '' ? null : $value;
+        }, $input);
+    }
+
+    private function validate(array $input, ?PublicationType $type, ?int $publicationId): array
+    {
+        $dynamic = $this->fieldRules->build($type?->fields->where('active', true) ?? [], $publicationId);
+
+        return Validator::make(
+            $input,
+            [
+                'title' => ['required', 'string', 'max:255'],
+                'publication_year' => ['nullable', 'regex:/^\d{4}$/'],
+                'scope' => ['nullable', 'in:Nacional,Internacional'],
+                'country_publication' => ['nullable', 'string', 'max:100'],
+                'url' => ['nullable', 'string', 'max:300', 'url:http,https'],
+                'type_id' => ['required', 'integer', 'exists:publication_type,type_id'],
+                'selectedAuthors' => ['array'],
+                'selectedAuthors.*.researcher_id' => ['required', 'integer', 'distinct', 'exists:researcher,researcher_id'],
+                ...$this->typeRules($type, $publicationId),
+                ...$dynamic['rules'],
+            ],
+            [...self::MESSAGES, ...$dynamic['messages']],
+            $dynamic['attributes'],
+        )->validate();
+    }
+
+    private function typeRules(?PublicationType $type, ?int $publicationId): array
+    {
+        return match (true) {
+            $type?->isArticle() => [
+                'journal_issn' => ['required', 'string', 'exists:journal,journal_issn'],
+                'doi' => ['nullable', 'string', 'max:200', Rule::unique('article', 'doi')->ignore($publicationId, 'publication_id')],
+            ],
+            $type?->isBook() => [
+                'book_isbn' => ['required', 'string', 'max:20', Rule::unique('book', 'book_isbn')->ignore($publicationId, 'publication_id')],
+                'book_type_id' => ['required', 'integer', 'exists:book_type,book_type_id'],
+                'means_of_dissemination' => ['nullable', 'string', 'max:100'],
+                'editorial' => ['nullable', 'string', 'max:255'],
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * Datos guardados que el tipo nuevo no usa. Mira lo que hay en la base y no el tipo anterior,
+     * porque hay publicaciones antiguas con datos de artículo y otro tipo.
+     *
+     * @return array<int, array{label: string, value: string}>
+     */
+    private function losses(Publication $publication, PublicationType $type): array
+    {
+        $article = $type->isArticle() ? null : $publication->article;
+        $book = $type->isBook() ? null : $publication->book;
+
+        $losses = [
+            'Revista' => $article ? "{$article->journal?->journal_name} ({$article->journal_issn})" : null,
+            'DOI' => $article?->doi,
+            'ISBN' => $book?->book_isbn,
+            'Tipo de libro' => $book?->bookType?->type_name,
+            'Medio de difusión' => $book?->means_of_dissemination,
+            'Editorial' => $book?->editorial,
+        ];
+
+        return [
+            ...collect($losses)->filter()->map(fn (string $value, string $label) => compact('label', 'value'))->values(),
+            ...$publication->type_id === $type->type_id ? [] : $publication->extra_details,
+        ];
+    }
+
+    private function saveTypeData(int $publicationId, PublicationType $type, array $data): void
+    {
+        if ($type->isArticle()) {
+            Article::updateOrCreate(['publication_id' => $publicationId], [
+                'journal_issn' => $data['journal_issn'],
+                'doi' => $data['doi'] ?? null,
+            ]);
+        } else {
+            Article::where('publication_id', $publicationId)->delete();
+        }
+
+        if ($type->isBook()) {
+            Book::updateOrCreate(['publication_id' => $publicationId], [
+                'book_isbn' => $data['book_isbn'],
+                'book_type_id' => $data['book_type_id'],
+                'means_of_dissemination' => $data['means_of_dissemination'] ?? null,
+                'editorial' => $data['editorial'] ?? null,
+            ]);
+        } else {
+            Book::where('publication_id', $publicationId)->delete();
+        }
+    }
+
+    private function saveAuthors(int $publicationId, array $authors): void
+    {
+        ResearcherPublication::where('publication_id', $publicationId)->delete();
+
+        foreach (array_values($authors) as $index => $author) {
+            ResearcherPublication::create([
+                'publication_id' => $publicationId,
+                'researcher_id' => $author['researcher_id'],
+                'author_order' => $index + 1,
+            ]);
+        }
     }
 
     /** La variable solo vive dentro de la transacción: si algo falla, se descarta con ella. */
@@ -78,4 +189,29 @@ class SavePublicationAction
     {
         DB::select("select set_config('app.audit_operation', ?, true)", [$id]);
     }
+
+    private const MESSAGES = [
+        'title.required' => 'El título es obligatorio.',
+        'title.max' => 'El título no puede superar 255 caracteres.',
+        'publication_year.regex' => 'El año debe tener 4 dígitos.',
+        'scope.in' => 'El ámbito debe ser Nacional o Internacional.',
+        'country_publication.max' => 'El país no puede superar 100 caracteres.',
+        'url.url' => 'La URL debe ser válida y empezar con http:// o https://.',
+        'url.max' => 'La URL no puede superar 300 caracteres.',
+        'type_id.required' => 'Selecciona el tipo de publicación.',
+        'type_id.exists' => 'El tipo de publicación no es válido.',
+        'selectedAuthors.*.researcher_id.distinct' => 'Hay autores repetidos.',
+        'selectedAuthors.*.researcher_id.exists' => 'Uno de los autores ya no existe.',
+        'journal_issn.required' => 'Selecciona la revista del artículo.',
+        'journal_issn.exists' => 'La revista seleccionada no existe.',
+        'doi.unique' => 'Este DOI ya está registrado en otra publicación.',
+        'doi.max' => 'El DOI no puede superar 200 caracteres.',
+        'book_isbn.required' => 'El ISBN es obligatorio para libros.',
+        'book_isbn.max' => 'El ISBN no puede superar 20 caracteres.',
+        'book_isbn.unique' => 'Este ISBN ya está registrado en otro libro.',
+        'book_type_id.required' => 'Selecciona el tipo de libro.',
+        'book_type_id.exists' => 'El tipo de libro no es válido.',
+        'means_of_dissemination.max' => 'El medio de difusión no puede superar 100 caracteres.',
+        'editorial.max' => 'La editorial no puede superar 255 caracteres.',
+    ];
 }
