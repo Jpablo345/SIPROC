@@ -10,6 +10,9 @@ class ResearcherEvent extends Model
 {
     use HasFactory;
 
+    /** Mismos valores que el CHECK ck_participation_type de la tabla. */
+    public const TYPES = ['Ponente', 'Asistente', 'Organizador'];
+
     protected $table = 'researcher_event';
     protected $primaryKey = 'event_part_id';
     public $timestamps = false;
@@ -20,6 +23,19 @@ class ResearcherEvent extends Model
         'event_id',
         'researcher_id',
     ];
+
+    /**
+     * Fila del selector de conferencistas: la persona, su tipo de participación y su ponencia.
+     * Requiere cargar researcher.researchGroup.
+     */
+    public function toOption(): array
+    {
+        return [
+            ...$this->researcher->toOption(),
+            'participation_type' => $this->participation_type,
+            'presentation_title' => $this->presentation_title,
+        ];
+    }
 
     public function event(): BelongsTo
     {

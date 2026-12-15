@@ -115,6 +115,9 @@
                         @foreach ($r->events as $evento)
                             <li>
                                 <p class="font-semibold">{{ $evento->event_name }}</p>
+                                @if ($evento->pivot->presentation_title)
+                                    <p>Ponencia: {{ $evento->pivot->presentation_title }}</p>
+                                @endif
                                 <p class="text-xs text-slate-500 dark:text-gray-400">
                                     {{ collect([$evento->pivot->participation_type, $evento->event_year])->filter()->implode(' · ') ?: '—' }}
                                 </p>

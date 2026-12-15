@@ -5,6 +5,7 @@ namespace App\Livewire\Eventos;
 use App\Livewire\Concerns\HasResearcherCatalogs;
 use App\Livewire\Forms\ResearcherForm;
 use App\Models\Researcher;
+use App\Models\ResearcherEvent;
 use Livewire\Attributes\Modelable;
 use Livewire\Component;
 
@@ -57,7 +58,8 @@ class ConferencistaSelector extends Component
         if (!$researcher)
             return;
 
-        $this->selectedSpeakers[] = $researcher->toOption();
+        $participation = new ResearcherEvent(['participation_type' => 'Ponente']);
+        $this->selectedSpeakers[] = $participation->setRelation('researcher', $researcher)->toOption();
 
         $this->speakerSearch = '';
         $this->speakerResults = [];

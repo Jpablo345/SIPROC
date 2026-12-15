@@ -2,6 +2,7 @@
 
 use App\Models\Event;
 use App\Models\ResearcherEvent;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
@@ -18,12 +19,11 @@ new class extends Component {
     public string $event_name = '';
     public ?string $event_scope = null;
     public ?string $event_url = null;
-    public string $participation_type = 'Ponente';
 
     public ?int $host_institution_id = null;
     public ?int $origin_institution_id = null;
 
-    // Conferencistas (sincronizado con el selector vía wire:model)
+    // Conferencistas, cada uno con su tipo y su ponencia (sincronizado con el selector vía wire:model)
     public array $selectedSpeakers = [];
 
     public function updatedSearch(): void
@@ -57,15 +57,14 @@ new class extends Component {
         $this->host_institution_id = $event->host_institution_id;
         $this->origin_institution_id = $event->origin_institution_id;
 
-        // Tomar el tipo de participación del primer conferencista
-        $firstResearcher = $event->researcherEvents->first();
-        $this->participation_type = $firstResearcher?->participation_type ?? 'Ponente';
-
-        // Cargar conferencistas
         $this->selectedSpeakers = $event->researcherEvents
-            ->map(fn($re) => $re->researcher->toOption())
+            ->sortBy('event_part_id')
+            ->map(fn (ResearcherEvent $participation) => $participation->toOption())
             ->values()
             ->toArray();
+
+        // Los errores de lo que había antes en el formulario no son de este evento.
+        $this->resetValidation();
 
         // Cargar instituciones
         if ($event->host_institution_id) {
@@ -105,50 +104,58 @@ new class extends Component {
             'event_url' => ['nullable', 'url:http,https', 'max:255'],
             'host_institution_id' => ['nullable', 'integer', 'exists:institution,institution_id'],
             'origin_institution_id' => ['nullable', 'integer', 'exists:institution,institution_id'],
-            // Mismos valores que el CHECK ck_participation_type de researcher_event
-            'participation_type' => ['required', 'in:Ponente,Asistente,Organizador'],
             'selectedSpeakers' => ['array'],
             'selectedSpeakers.*.researcher_id' => ['required', 'integer', 'distinct', 'exists:researcher,researcher_id'],
+            'selectedSpeakers.*.participation_type' => ['required', Rule::in(ResearcherEvent::TYPES)],
+            'selectedSpeakers.*.presentation_title' => ['nullable', 'string', 'max:500'],
+        ], [
+            'selectedSpeakers.*.researcher_id.distinct' => 'Hay personas repetidas.',
+            'selectedSpeakers.*.researcher_id.exists' => 'Una de las personas ya no existe.',
+            'selectedSpeakers.*.participation_type.required' => 'Selecciona el tipo de participación de cada persona.',
+            'selectedSpeakers.*.participation_type.in' => 'El tipo de participación no es válido.',
+            'selectedSpeakers.*.presentation_title.max' => 'El título de la ponencia no puede superar 500 caracteres.',
         ]);
 
-        $data = [
-            'event_name' => trim($this->event_name),
-            'event_year' => $this->event_year,
-            'event_month' => $this->event_month,
-            'event_scope' => $this->event_scope,
-            'event_url' => $this->event_url ? trim($this->event_url) : null,
-            'host_institution_id' => $this->host_institution_id,
-            'origin_institution_id' => $this->origin_institution_id,
-        ];
+        // Un campo que se deja vacío queda nulo: la base no acepta un año o un ámbito en blanco.
+        $data = array_map(
+            fn ($value) => is_string($value) && ($value = trim($value)) === '' ? null : $value,
+            $this->only([
+                'event_name', 'event_year', 'event_month', 'event_scope', 'event_url',
+                'host_institution_id', 'origin_institution_id',
+            ]),
+        );
 
         DB::transaction(function () use ($data) {
-            if ($this->editingId) {
-                Event::where('event_id', $this->editingId)->update($data);
-                $eventId = $this->editingId;
-            } else {
-                $event = Event::create($data);
-                $eventId = $event->event_id;
-            }
+            $event = $this->editingId ? Event::findOrFail($this->editingId) : new Event;
+            $event->fill($data)->save();
 
-            // Sincronizar conferencistas en la misma transacción
-            ResearcherEvent::where('event_id', $eventId)->delete();
-            foreach ($this->selectedSpeakers as $speaker) {
-                ResearcherEvent::create([
-                    'event_id' => $eventId,
-                    'researcher_id' => $speaker['researcher_id'],
-                    'presentation_title' => null,
-                    'participation_type' => $this->participation_type,
-                ]);
-            }
+            // sync() conserva a quien ya estaba, y solo agrega o quita lo que cambió.
+            $event->researchers()->sync($this->participations());
         });
 
         session()->flash('status', $this->editingId ? 'Evento actualizado.' : 'Evento creado.');
         $this->resetForm();
     }
 
+    /**
+     * Participaciones por investigador, como las recibe sync(). Solo un ponente tiene ponencia.
+     *
+     * @return array<int, array{participation_type: string, presentation_title: ?string}>
+     */
+    private function participations(): array
+    {
+        return collect($this->selectedSpeakers)->mapWithKeys(fn (array $speaker) => [
+            $speaker['researcher_id'] => [
+                'participation_type' => $speaker['participation_type'],
+                'presentation_title' => $speaker['participation_type'] === 'Ponente'
+                    ? (trim($speaker['presentation_title'] ?? '') ?: null)
+                    : null,
+            ],
+        ])->all();
+    }
+
     public function delete(int $eventId): void
     {
-        //Event::where('event_id', $eventId)->delete();
         $event = Event::findOrFail($eventId);
         $this->authorize('delete', $event);
         $event->delete();
@@ -162,7 +169,7 @@ new class extends Component {
         $term = trim($this->search);
 
         return Event::query()
-            ->with(['hostInstitution', 'originInstitution', 'researchers', 'researcherEvents'])
+            ->with(['hostInstitution', 'originInstitution', 'researcherEvents.researcher'])
             ->when($term !== '', function ($query) use ($term) {
                 $like = '%' . $term . '%';
                 $query->where('event_name', 'ilike', $like)
@@ -189,7 +196,6 @@ new class extends Component {
         $this->event_name = '';
         $this->event_scope = null;
         $this->event_url = null;
-        $this->participation_type = 'Ponente';
         $this->host_institution_id = null;
         $this->origin_institution_id = null;
         $this->selectedSpeakers = [];
@@ -251,22 +257,6 @@ new class extends Component {
                 <x-input-error :messages="$errors->get('event_name')" class="mt-2" />
             </div>
 
-            {{-- Tipo de participación --}}
-            <div class="md:col-span-2">
-                <x-input-label :value="'Tipo de participación'"
-                    class="form-label" />
-                <select wire:model.defer="participation_type"
-                    class="mt-2 block w-full field">
-                    <option value="Ponente">Ponencia</option>
-                    <option value="Asistente">Asistencia</option>
-                    <option value="Organizador">Organizador</option>
-
-                </select>
-                <x-input-error :messages="$errors->get('participation_type')" class="mt-2" />
-                <p class="mt-1 text-xs text-slate-500">Este tipo de participación aplicará a todos los conferencistas
-                    del evento.</p>
-            </div>
-
             {{-- Institución destino --}}
             <div>
                 <livewire:eventos.institucion-selector target="host" label="Institución destino" />
@@ -298,7 +288,10 @@ new class extends Component {
     </div>
 
     {{-- Conferencistas --}}
-    <livewire:eventos.conferencista-selector wire:model="selectedSpeakers" />
+    <div>
+        <livewire:eventos.conferencista-selector wire:model="selectedSpeakers" />
+        <x-input-error :messages="collect($errors->get('selectedSpeakers.*'))->flatten()->unique()->all()" class="mt-2" />
+    </div>
 
     {{-- Tabla --}}
     <div class="card">
@@ -326,7 +319,6 @@ new class extends Component {
                         <th class="px-4 py-3">Inst. destino</th>
                         <th class="px-4 py-3">Inst. origen</th>
                         <th class="px-4 py-3">Conferencistas</th>
-                        <th class="px-4 py-3">Tipo participación</th>
                         <th class="px-4 py-3">URL</th>
                         <th class="px-4 py-3 text-right">Acciones</th>
                     </tr>
@@ -350,13 +342,7 @@ new class extends Component {
                     @endphp
                     @forelse ($this->events as $event)
                         @php
-                            $conferencistas = $event->researchers->map(
-                                fn($r) =>
-                                    trim("{$r->name_1} {$r->name_2} {$r->last_name_1} {$r->last_name_2}")
-                            )->filter()->implode(' - ');
-
-                            $tiposParticipacion = $event->researcherEvents->pluck('participation_type')
-                                ->filter()->unique()->implode(', ');
+                            $participaciones = $event->researcherEvents->sortBy('event_part_id');
                         @endphp
                         <tr wire:key="event-{{ $event->event_id }}" class="hover:bg-siproc-blush">
                             <td class="px-4 py-3 text-slate-600">{{ $event->event_year ?? '—' }}</td>
@@ -367,8 +353,13 @@ new class extends Component {
                             </td>
                             <td class="px-4 py-3 text-slate-600">{{ $event->originInstitution?->institution_name ?? '—' }}
                             </td>
-                            <td class="px-4 py-3 text-slate-600">{{ $conferencistas ?: '—' }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ $tiposParticipacion ?: '—' }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                @forelse ($participaciones as $participacion)
+                                    <div>{{ $participacion->researcher->full_name }}{{ $participacion->participation_type ? " ({$participacion->participation_type})" : '' }}</div>
+                                @empty
+                                    —
+                                @endforelse
+                            </td>
                             <td class="px-4 py-3 text-slate-600">
                                 @if ($event->event_url)
                                     <a href="{{ $event->event_url }}" target="_blank" class="text-blue-600 hover:underline">Ver
@@ -392,7 +383,7 @@ new class extends Component {
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10"><x-empty-state icon="megaphone" message="No hay eventos registrados todavía." /></td>
+                            <td colspan="9"><x-empty-state icon="megaphone" message="No hay eventos registrados todavía." /></td>
                         </tr>
                     @endforelse
                 </tbody>

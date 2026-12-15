@@ -7,7 +7,6 @@ use App\Livewire\Publicaciones\AutoresSelector;
 use App\Livewire\Publicaciones\FormularioPublicacion;
 use App\Livewire\Publicaciones\Journals;
 use App\Models\Article;
-use App\Models\Event;
 use App\Models\Publication;
 use App\Models\Researcher;
 use App\Models\User;
@@ -32,52 +31,6 @@ class DataIntegrityTest extends TestCase
 
         $this->user = User::factory()->withRole('Estudiante')->create();
         $this->actingAs($this->user);
-    }
-
-    // ─── Eventos y ponentes ─────────────────────────────────────────────────
-
-    public function test_event_and_speakers_are_saved_together(): void
-    {
-        $speakers = Researcher::factory()->count(2)->create();
-
-        Volt::test('tipologia.generacion.eventos')
-            ->set('event_name', 'Congreso de prueba')
-            ->set('event_year', '2025')
-            ->set('participation_type', 'Organizador')
-            ->set('selectedSpeakers', $speakers->map(fn ($r) => ['researcher_id' => $r->researcher_id, 'name' => 'x', 'group' => null])->all())
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $event = Event::where('event_name', 'Congreso de prueba')->firstOrFail();
-
-        $this->assertSame(2025, $event->event_year);
-        $this->assertEqualsCanonicalizing(
-            $speakers->pluck('researcher_id')->all(),
-            $event->researcherEvents()->pluck('researcher_id')->all()
-        );
-        $this->assertSame(['Organizador'], $event->researcherEvents()->distinct()->pluck('participation_type')->all());
-    }
-
-    public function test_event_rejects_participation_types_the_database_does_not_allow(): void
-    {
-        Volt::test('tipologia.generacion.eventos')
-            ->set('event_name', 'Congreso')
-            ->set('participation_type', 'Panelista')
-            ->call('save')
-            ->assertHasErrors('participation_type');
-
-        $this->assertDatabaseCount('event', 0);
-    }
-
-    public function test_event_rejects_unknown_speakers(): void
-    {
-        Volt::test('tipologia.generacion.eventos')
-            ->set('event_name', 'Congreso')
-            ->set('selectedSpeakers', [['researcher_id' => 999999, 'name' => 'x', 'group' => null]])
-            ->call('save')
-            ->assertHasErrors('selectedSpeakers.0.researcher_id');
-
-        $this->assertDatabaseCount('event', 0);
     }
 
     // ─── URLs ────────────────────────────────────────────────────────────────

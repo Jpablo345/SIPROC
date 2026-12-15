@@ -14,7 +14,7 @@ class EventFactory extends Factory
         return [
             'event_name' => $this->faker->sentence(4),
             'event_year' => (string) $this->faker->numberBetween(2000, 2026),
-            'event_month' => $this->faker->monthName(),
+            'event_month' => (string) $this->faker->numberBetween(1, 12),
             'event_scope' => $this->faker->randomElement(['Nacional', 'Internacional']),
             'event_url' => $this->faker->optional()->url(),
             'host_institution_id' => null,
