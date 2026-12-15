@@ -118,6 +118,10 @@ Una publicación se registra desde tres formularios: Registro general, Artículo
 - El artículo exige la revista y el libro exige el ISBN y el tipo de libro. Los autores y el DOI pueden quedar pendientes.
 - Si una publicación cambia de tipo, los datos que el tipo nuevo no usa se borran. Antes de guardar, un aviso dice cuáles son y hay que aceptarlo.
 
+## Investigadores
+
+No se puede eliminar a una persona que aparece en publicaciones o eventos; el aviso dice en cuántos. Si quedó registrada dos veces, primero se cambia por el registro correcto en cada publicación y evento, y después se elimina el repetido. La regla está en la pantalla de Investigadores. En PostgreSQL las llaves borran en cascada, así que un `DELETE` directo sobre `researcher` sí quita a la persona de todos sus registros.
+
 ## Eventos
 
 Los eventos se registran en "Divulgación pública de la ciencia". Cada persona tiene su tipo de participación (Ponente, Asistente u Organizador) y, si es ponente, puede llevar el título de su ponencia. Editar un evento conserva las participaciones que no se tocan. El título se ve en la ficha del investigador.
