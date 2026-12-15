@@ -58,13 +58,11 @@
                     <select id="category" wire:model="category"
                         class="mt-2 block w-full field">
                         <option value="">Sin clasificación</option>
-                        <option value="Q1">Q1</option>
-                        <option value="Q2">Q2</option>
-                        <option value="Q3">Q3</option>
-                        <option value="Q4">Q4</option>
-                        <option value="Q5">Q5</option>
-                        <x-input-error :messages="$errors->get('category')" class="mt-2" />
+                        @foreach (\App\Support\Quartile::ALL as $cuartil)
+                            <option value="{{ $cuartil }}">{{ $cuartil }}</option>
+                        @endforeach
                     </select>
+                    <x-input-error :messages="$errors->get('category')" class="mt-2" />
                 </div>
                 
             </div>

@@ -4,15 +4,14 @@ namespace App\Livewire;
 
 use App\Models\Event;
 use App\Models\Publication;
-use App\Models\PublicationType;
 use App\Models\ResearchGroup;
 use App\Models\Researcher;
 use App\Models\User;
+use App\Queries\Produccion\ProductionIndicators;
 use App\Support\DashboardCache;
 use App\Support\Quartile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -20,6 +19,7 @@ use Livewire\Component;
  * Panel general, pensado para la coordinadora de producción académica:
  * primero lo que falta antes de reportar, luego cómo va cada grupo y al final la producción por año.
  * Los filtros de año y grupo quedan en la URL (?anio=2025&grupo=COL...) para poder compartir la vista.
+ * Los conteos salen de ProductionIndicators; aquí se les pone texto, orden y color.
  * "Registros de este mes" no usa los filtros y la vista lo dice.
  */
 class Dashboard extends Component
@@ -71,7 +71,7 @@ class Dashboard extends Component
 
         // Los datos son iguales para todos los usuarios: solo dependen de los filtros.
         $datos = DashboardCache::remember($this->year, $this->group, fn () => [
-            'produccionPorTipo' => $this->loadProductionByType(),
+            'produccionPorTipo' => $this->produccion()->byType()->all(),
             'indicadores' => $this->indicadores(),
             'pendientes' => $this->pendientes(),
             'tablaGrupos' => $this->tablaGrupos($grupos),
@@ -94,7 +94,7 @@ class Dashboard extends Component
     /** Un año o un grupo que no existen (por ejemplo, en un enlace viejo) se descartan en lugar de dejar el panel en cero. */
     private function validarFiltros(): void
     {
-        if ($this->year !== '' && ! ctype_digit($this->year)) {
+        if ($this->year !== '' && ! preg_match('/^\d{4}$/', $this->year)) {
             $this->year = '';
         }
 
@@ -105,29 +105,10 @@ class Dashboard extends Component
 
     // ─── Consultas base ──────────────────────────────────────────────────────
 
-    /** Publicaciones con los filtros activos. $anio permite consultar otro año (para comparar). */
-    private function publicaciones(?int $anio = null, bool $conAnio = true): Builder
+    /** Conteos con los filtros activos. */
+    private function produccion(): ProductionIndicators
     {
-        $anio ??= $this->anio();
-
-        return Publication::query()
-            ->when($conAnio && $anio, fn (Builder $q) => $q->where('publication_year', $anio))
-            ->when($this->group !== '', fn (Builder $q) => $q->whereHas(
-                'researchers',
-                fn (Builder $r) => $r->where('researcher.cod_minciencias', $this->group)
-            ));
-    }
-
-    private function eventos(?int $anio = null): Builder
-    {
-        $anio ??= $this->anio();
-
-        return Event::query()
-            ->when($anio, fn (Builder $q) => $q->where('event_year', $anio))
-            ->when($this->group !== '', fn (Builder $q) => $q->whereHas(
-                'researchers',
-                fn (Builder $r) => $r->where('researcher.cod_minciencias', $this->group)
-            ));
+        return new ProductionIndicators($this->anio(), $this->group ?: null);
     }
 
     private function anio(): ?int
@@ -166,41 +147,39 @@ class Dashboard extends Component
             return $anterior > 0 ? ['delta' => $valor - $anterior, 'texto' => 'frente a '.($anio - 1)] : null;
         };
 
-        $publicaciones = $this->publicaciones()->count();
-        $eventos = $this->eventos()->count();
+        $produccion = $this->produccion();
+        $anioAnterior = $produccion->previousYear();
 
-        $investigadores = Researcher::query()
-            ->when($this->group !== '', fn (Builder $q) => $q->where('cod_minciencias', $this->group))
-            ->when($anio, fn (Builder $q) => $q->whereHas('publications', fn (Builder $p) => $p->where('publication_year', $anio)))
-            ->count();
+        $publicaciones = $produccion->publications()->count();
+        $eventos = $produccion->events()->count();
 
         return [
             [
                 'titulo' => 'Productos',
                 'icono' => 'document-text',
                 'valor' => $publicaciones,
-                'pie' => $anio ? $comparar($publicaciones, $this->publicaciones($anio - 1)->count()) : null,
+                'pie' => $anioAnterior ? $comparar($publicaciones, $anioAnterior->publications()->count()) : null,
             ],
             [
                 'titulo' => 'Artículos',
                 'icono' => 'newspaper',
-                'valor' => $this->publicaciones()->has('article')->count(),
+                'valor' => $produccion->articles()->count(),
                 'pie' => [
-                    'valor' => $this->publicaciones()->whereHas('article.journal', fn (Builder $j) => $j->whereIn('category', ['Q1', 'Q2']))->count(),
+                    'valor' => $produccion->topArticles()->count(),
                     'texto' => 'en revistas Q1 y Q2',
                 ],
             ],
             [
                 'titulo' => 'Investigadores',
                 'icono' => 'users',
-                'valor' => $investigadores,
+                'valor' => $produccion->researchers()->count(),
                 'pie' => ['texto' => $anio ? "con productos en $anio" : 'registrados'],
             ],
             [
                 'titulo' => 'Eventos',
                 'icono' => 'megaphone',
                 'valor' => $eventos,
-                'pie' => $anio ? $comparar($eventos, $this->eventos($anio - 1)->count()) : null,
+                'pie' => $anioAnterior ? $comparar($eventos, $anioAnterior->events()->count()) : null,
             ],
         ];
     }
@@ -213,7 +192,7 @@ class Dashboard extends Component
      */
     private function pendientes(): Collection
     {
-        $sinTexto = fn (string $columna) => fn (Builder $q) => $q->whereNull($columna)->orWhere($columna, '');
+        $produccion = $this->produccion();
 
         $lista = collect([
             [
@@ -221,35 +200,35 @@ class Dashboard extends Component
                 'icono' => 'users',
                 'titulo' => 'Productos sin autores',
                 'detalle' => 'No se pueden atribuir a ningún grupo.',
-                'consulta' => $this->group === '' ? $this->publicaciones()->doesntHave('researchers') : null,
+                'consulta' => $this->group === '' ? $produccion->publications()->doesntHave('researchers') : null,
             ],
             [
                 'clave' => 'sin_doi',
                 'icono' => 'tag',
                 'titulo' => 'Artículos sin DOI',
                 'detalle' => 'Minciencias pide el DOI como soporte del artículo.',
-                'consulta' => $this->publicaciones()->whereHas('article', $sinTexto('doi')),
+                'consulta' => $produccion->articlesWithoutDoi(),
             ],
             [
                 'clave' => 'revista_sin_categoria',
                 'icono' => 'newspaper',
                 'titulo' => 'Artículos en revistas sin categoría',
                 'detalle' => 'Sin cuartil no entran en el conteo de Q1 a Q4.',
-                'consulta' => $this->publicaciones()->whereHas('article.journal', $sinTexto('category')),
+                'consulta' => $produccion->articlesWithoutQuartile(),
             ],
             [
                 'clave' => 'sin_anio',
                 'icono' => 'calendar',
                 'titulo' => 'Productos sin año de publicación',
                 'detalle' => 'Quedan fuera de cualquier filtro por año.',
-                'consulta' => $this->anio() ? null : $this->publicaciones()->whereNull('publication_year'),
+                'consulta' => $this->anio() ? null : $produccion->publications()->whereNull('publication_year'),
             ],
             [
                 'clave' => 'sin_enlace',
                 'icono' => 'external',
                 'titulo' => 'Productos sin enlace',
                 'detalle' => 'No tienen URL para consultar el producto.',
-                'consulta' => $this->publicaciones()->where($sinTexto('url')),
+                'consulta' => $produccion->publications()->where(fn (Builder $q) => $q->whereNull('url')->orWhere('url', '')),
             ],
             [
                 'clave' => 'investigadores_sin_grupo',
@@ -318,64 +297,25 @@ class Dashboard extends Component
     /** Una fila por grupo con su categoría, su producción y sus artículos por cuartil, con los filtros de año. */
     private function tablaGrupos(Collection $grupos): Collection
     {
-        $anio = $this->anio();
-        $vacio = "coalesce(nullif(journal.category, ''), '')";
-
-        $produccion = DB::table('researcher_publication')
-            ->join('researcher', 'researcher.researcher_id', '=', 'researcher_publication.researcher_id')
-            ->join('publication', 'publication.publication_id', '=', 'researcher_publication.publication_id')
-            ->leftJoin('article', 'article.publication_id', '=', 'publication.publication_id')
-            ->leftJoin('journal', 'journal.journal_issn', '=', 'article.journal_issn')
-            ->leftJoin('book', 'book.publication_id', '=', 'publication.publication_id')
-            ->whereNotNull('researcher.cod_minciencias')
-            ->when($anio, fn ($q) => $q->where('publication.publication_year', $anio))
-            ->groupBy('researcher.cod_minciencias')
-            ->selectRaw('researcher.cod_minciencias as grupo')
-            ->selectRaw('count(distinct publication.publication_id) as productos')
-            ->selectRaw('count(distinct case when article.publication_id is not null then publication.publication_id end) as articulos')
-            ->selectRaw('count(distinct case when book.publication_id is not null then publication.publication_id end) as libros')
-            ->selectRaw("count(distinct case when $vacio = 'Q1' then publication.publication_id end) as q1")
-            ->selectRaw("count(distinct case when $vacio = 'Q2' then publication.publication_id end) as q2")
-            ->selectRaw("count(distinct case when $vacio = 'Q3' then publication.publication_id end) as q3")
-            ->selectRaw("count(distinct case when $vacio = 'Q4' then publication.publication_id end) as q4")
-            ->selectRaw("count(distinct case when article.publication_id is not null and $vacio not in ('Q1', 'Q2', 'Q3', 'Q4') then publication.publication_id end) as sin_cuartil")
-            ->selectRaw("count(distinct case when article.publication_id is not null and (coalesce(article.doi, '') = '' or $vacio = '') then publication.publication_id end) as por_completar")
-            ->get()
-            ->keyBy('grupo');
-
-        $investigadores = Researcher::query()
-            ->whereNotNull('cod_minciencias')
-            ->when($anio, fn (Builder $q) => $q->whereHas('publications', fn (Builder $p) => $p->where('publication_year', $anio)))
-            ->groupBy('cod_minciencias')
-            ->selectRaw('cod_minciencias, count(*) as total')
-            ->pluck('total', 'cod_minciencias');
+        $produccion = $this->produccion()->byGroup();
 
         return $grupos
-            ->map(function (ResearchGroup $g) use ($produccion, $investigadores) {
+            ->map(function (ResearchGroup $g) use ($produccion) {
                 $p = $produccion[$g->cod_minciencias] ?? null;
-                $articulos = (int) ($p->articulos ?? 0);
-                $cuartiles = collect(['Q1' => 'q1', 'Q2' => 'q2', 'Q3' => 'q3', 'Q4' => 'q4', 'Sin categoría' => 'sin_cuartil'])
-                    ->map(fn ($campo, $nombre) => [
-                        'categoria' => $nombre,
-                        'total' => (int) ($p->$campo ?? 0),
-                        'porcentaje' => $articulos ? round(($p->$campo ?? 0) * 100 / $articulos, 1) : 0,
-                        'clase' => Quartile::barClass($nombre),
-                    ])
-                    ->filter(fn ($c) => $c['total'] > 0)
-                    ->values();
+                $cuartiles = $p['quartiles'] ?? collect();
 
                 return [
                     'codigo' => $g->cod_minciencias,
                     'nombre' => $g->group_name,
                     'categoria' => $this->categoriaCorta($g->group_classification),
                     'categoria_clase' => $this->claseCategoria($this->categoriaCorta($g->group_classification)),
-                    'productos' => (int) ($p->productos ?? 0),
-                    'articulos' => $articulos,
-                    'libros' => (int) ($p->libros ?? 0),
-                    'q12' => (int) ($p->q1 ?? 0) + (int) ($p->q2 ?? 0),
-                    'cuartiles' => $cuartiles,
-                    'investigadores' => (int) ($investigadores[$g->cod_minciencias] ?? 0),
-                    'por_completar' => (int) ($p->por_completar ?? 0),
+                    'productos' => $p['products'] ?? 0,
+                    'articulos' => $p['articles'] ?? 0,
+                    'libros' => $p['books'] ?? 0,
+                    'q12' => $cuartiles->only(Quartile::TOP)->sum(),
+                    'cuartiles' => $this->barraCuartiles($cuartiles),
+                    'investigadores' => $p['researchers'] ?? 0,
+                    'por_completar' => $p['incomplete'] ?? 0,
                     'seleccionado' => $g->cod_minciencias === $this->group,
                 ];
             })
@@ -407,13 +347,7 @@ class Dashboard extends Component
 
     private function graficaAnios(): ?array
     {
-        $porAnio = $this->publicaciones(conAnio: false)
-            ->whereNotNull('publication_year')
-            ->selectRaw('publication_year as anio, count(*) as total')
-            ->groupBy('publication_year')
-            ->orderByDesc('publication_year')
-            ->limit(10)
-            ->pluck('total', 'anio');
+        $porAnio = $this->produccion()->byYear()->take(-10);
 
         if ($porAnio->isEmpty()) {
             return null;
@@ -439,54 +373,27 @@ class Dashboard extends Component
         ];
     }
 
-    private function loadProductionByType(): array
-    {
-        $anio = $this->anio();
-
-        return PublicationType::query()
-            ->withCount(['publications' => function (Builder $q) use ($anio) {
-                $q->when($anio, fn (Builder $p) => $p->where('publication_year', $anio))
-                    ->when($this->group !== '', fn (Builder $p) => $p->whereHas(
-                        'researchers',
-                        fn (Builder $r) => $r->where('researcher.cod_minciencias', $this->group)
-                    ));
-            }])
-            ->orderByDesc('publications_count')
-            ->orderBy('type_name')
-            ->get()
-            ->map(fn (PublicationType $type) => [
-                'name' => $type->type_name,
-                'count' => $type->publications_count,
-                'is_system' => $type->is_system,
-            ])
-            ->toArray();
-    }
-
-    /** Artículos por cuartil de la revista (Q1 a Q5 y sin categoría). */
+    /** Artículos por cuartil de la revista (Q1 a Q4 y sin categoría). */
     private function cuartiles(): array
     {
-        $conteo = $this->publicaciones()
-            ->join('article', 'article.publication_id', '=', 'publication.publication_id')
-            ->leftJoin('journal', 'journal.journal_issn', '=', 'article.journal_issn')
-            ->selectRaw("coalesce(nullif(journal.category, ''), 'Sin categoría') as categoria, count(*) as total")
-            ->groupBy('categoria')
-            ->pluck('total', 'categoria');
+        $conteo = $this->produccion()->byQuartile();
 
-        $orden = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Sin categoría'];
+        return ['total' => $conteo->sum(), 'items' => $this->barraCuartiles($conteo)];
+    }
+
+    /** Conteos por cuartil con el ancho y el color de su tramo en la barra. */
+    private function barraCuartiles(Collection $conteo): Collection
+    {
         $total = $conteo->sum();
 
-        return [
-            'total' => $total,
-            'items' => collect($orden)
-                ->filter(fn ($c) => ($conteo[$c] ?? 0) > 0)
-                ->map(fn ($c) => [
-                    'categoria' => $c,
-                    'total' => (int) $conteo[$c],
-                    'porcentaje' => $total ? round($conteo[$c] * 100 / $total, 1) : 0,
-                    'clase' => Quartile::barClass($c),
-                ])
-                ->values(),
-        ];
+        return $conteo
+            ->map(fn (int $cantidad, string $cuartil) => [
+                'categoria' => $cuartil,
+                'total' => $cantidad,
+                'porcentaje' => round($cantidad * 100 / $total, 1),
+                'clase' => Quartile::barClass($cuartil),
+            ])
+            ->values();
     }
 
     // ─── Registros de este mes ───────────────────────────────────────────────
