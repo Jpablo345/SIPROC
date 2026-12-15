@@ -27,7 +27,8 @@ Route::middleware(['auth', 'verified', 'can:consultar'])->group(function () {
             Route::view('libros-investigacion', 'tipologia.generacion.libros-investigacion')->name('libros');
             Route::view('capitulos-libro', 'tipologia.generacion.capitulos-libro')->name('capitulos');
             Route::view('trabajos-eventos', 'tipologia.generacion.trabajos-eventos')->name('trabajos');
-            Route::view('otras-publicaciones', 'tipologia.generacion.otras-publicaciones')->name('otras');
+            // Pantalla retirada: Registro general cubre todos los tipos. Se conserva para enlaces guardados.
+            Route::redirect('otras-publicaciones', '/publicaciones');
         });
 
         Route::view('desarrollo-tecnologico', 'tipologia.desarrollo-tecnologico')->name('desarrollo');
