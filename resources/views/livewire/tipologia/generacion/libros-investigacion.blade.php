@@ -1,41 +1,21 @@
 <?php
 
-use App\Actions\Publicaciones\SavePublicationAction;
-use App\Livewire\Concerns\HandlesDynamicFields;
-use App\Livewire\Concerns\ValidatesPublication;
+use App\Livewire\Concerns\EditsPublication;
 use App\Models\Book;
 use App\Models\BookType;
 use App\Models\Publication;
 use App\Models\PublicationType;
-use App\Models\Researcher;
-use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
 new class extends Component {
-    use WithPagination, ValidatesPublication, HandlesDynamicFields;
+    use WithPagination, EditsPublication;
 
     public string $search = '';
     public ?int $editingId = null;
 
-    // Campos publicación
-    public string $title = '';
-    public ?string $publication_year = null;
-    public ?string $scope = null;
-    public ?string $country_publication = null;
-    public ?string $url = null;
-
-    // Campos libro
-    public ?string $book_isbn = null;
-    public ?string $means_of_dissemination = null;
-    public ?string $editorial = null;
-    public ?int $book_type_id = null;
-
     // Tipo resuelto automáticamente
     public ?int $bookTypeId = null;
-
-    // Autores delegados al componente hijo
-    public array $selectedAuthors = [];
 
     public function mount(): void
     {
@@ -58,26 +38,11 @@ new class extends Component {
 
     public function edit(int $publicationId): void
     {
-        $book = Book::with(['publication.researchers.researchGroup', 'bookType'])->findOrFail($publicationId);
-        $this->authorize('update', $book->publication);
+        $publication = Book::findOrFail($publicationId)->publication;
+        $this->authorize('update', $publication);
 
-        $this->editingId = $book->publication_id;
-        $this->title = $book->publication?->title ?? '';
-        $this->publication_year = $book->publication?->publication_year;
-        $this->scope = $book->publication?->scope;
-        $this->country_publication = $book->publication?->country_publication;
-        $this->url = $book->publication?->url;
-        $this->book_isbn = $book->book_isbn;
-        $this->means_of_dissemination = $book->means_of_dissemination;
-        $this->editorial = $book->editorial;
-        $this->book_type_id = $book->book_type_id;
-        $this->resetExtra($book->publication?->extra_attributes ?? []);
-
-        $this->selectedAuthors = $book->publication?->researchers
-            ->sortBy(fn (Researcher $r) => $r->pivot->author_order ?? 999)
-            ->map(fn (Researcher $r) => $r->toOption())
-            ->values()
-            ->toArray() ?? [];
+        $this->editingId = $publication->publication_id;
+        $this->fillPublication($publication);
     }
 
     public function cancelEdit(): void
@@ -85,65 +50,11 @@ new class extends Component {
         $this->resetForm();
     }
 
-    public function save(): void
+    public function save(bool $acceptDataLoss = false): void
     {
-        if ($this->editingId) {
-            $this->authorize('update', Publication::findOrFail($this->editingId));
-        } else {
-            $this->authorize('create', Publication::class);
+        if (! $this->savePublication($this->editingId, $acceptDataLoss, 'save')) {
+            return;
         }
-        $dynamic = $this->dynamicValidation($this->editingId);
-
-        $this->validate(
-            [
-                ...$this->publicationRules(),
-                'book_isbn' => ['required', 'string', 'max:20', Rule::unique('book', 'book_isbn')->ignore($this->editingId, 'publication_id')],
-                'means_of_dissemination' => ['nullable', 'string', 'max:100'],
-                'editorial' => ['nullable', 'string', 'max:255'],
-                'book_type_id' => ['nullable', 'integer', 'exists:book_type,book_type_id'],
-                ...$this->authorRules(),
-                ...$dynamic['rules'],
-            ],
-            [
-                ...$this->publicationMessages(),
-                'book_isbn.required' => 'El ISBN es obligatorio.',
-                'book_isbn.max' => 'El ISBN no puede superar 20 caracteres.',
-                'book_isbn.unique' => 'Este ISBN ya está registrado en otro libro.',
-                'means_of_dissemination.max' => 'El medio de divulgación no puede superar 100 caracteres.',
-                'editorial.max' => 'La editorial no puede superar 255 caracteres.',
-                'book_type_id.exists' => 'El tipo de libro no es válido.',
-                ...$dynamic['messages'],
-            ],
-            $dynamic['attributes'],
-        );
-
-        $publicationData = [
-            'title' => trim($this->title),
-            'publication_year' => $this->publication_year ? trim($this->publication_year) : null,
-            'scope' => $this->scope,
-            'country_publication' => $this->country_publication ? trim($this->country_publication) : null,
-            'url' => $this->url ? trim($this->url) : null,
-            'type_id' => $this->bookTypeId,
-        ];
-
-        // Misma acción que usa el formulario general de Publicaciones.
-        app(SavePublicationAction::class)->execute(
-            publicationData: $publicationData,
-            articleData: [],
-            bookData: [
-                'book_isbn' => $this->book_isbn,
-                'means_of_dissemination' => $this->means_of_dissemination,
-                'editorial' => $this->editorial,
-                'book_type_id' => $this->book_type_id,
-            ],
-            selectedAuthors: $this->selectedAuthors,
-            publicationId: $this->editingId,
-            isArticle: false,
-            isBook: true,
-            extraAttributes: $this->extraForStorage(
-                $this->editingId ? Publication::find($this->editingId)?->extra_attributes : null
-            ),
-        );
 
         session()->flash('status', $this->editingId ? 'Libro actualizado.' : 'Libro creado.');
         $this->resetForm();
@@ -192,18 +103,7 @@ new class extends Component {
     private function resetForm(): void
     {
         $this->editingId = null;
-        $this->title = '';
-        $this->publication_year = null;
-        $this->scope = null;
-        $this->country_publication = null;
-        $this->url = null;
-        $this->book_isbn = null;
-        $this->means_of_dissemination = null;
-        $this->editorial = null;
-        $this->book_type_id = null;
-        $this->resetExtra();
-        $this->selectedAuthors = [];
-        $this->resetValidation();
+        $this->clearPublication();
     }
 }; ?>
 

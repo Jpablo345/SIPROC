@@ -6,14 +6,14 @@ use App\Models\Journal;
 
 /**
  * Buscador de revistas por nombre o ISSN para los formularios de artículo.
- *
- * El componente que lo use debe declarar:
- *   public ?string $journal_issn = null;
- *   public string $journalSearch = '';
- *   public array $journalResults = [];
+ * La revista elegida queda en la propiedad $journal_issn del componente.
  */
 trait SearchesJournals
 {
+    public string $journalSearch = '';
+
+    public array $journalResults = [];
+
     public function updatedJournalSearch(): void
     {
         $this->buscarRevista();

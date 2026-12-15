@@ -33,7 +33,7 @@
             </div>
             <div class="min-w-0">
                 <h3 id="confirm-dialog-title" class="section-title" x-text="title"></h3>
-                <p class="mt-1 text-sm text-slate-600" x-text="message"></p>
+                <p class="mt-1 max-h-64 overflow-y-auto whitespace-pre-line break-words text-sm text-slate-600" x-text="message"></p>
             </div>
         </div>
 

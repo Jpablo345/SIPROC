@@ -4,7 +4,6 @@ namespace App\Livewire\Concerns;
 
 use App\Models\PublicationType;
 use App\Models\PublicationTypeField;
-use App\Support\DynamicFields\FieldRuleBuilder;
 use App\Support\DynamicFields\FieldValues;
 use Illuminate\Support\Collection;
 
@@ -39,24 +38,6 @@ trait HandlesDynamicFields
     protected function resetExtra(array $existing = []): void
     {
         $this->extra = FieldValues::defaults($this->dynamicFields, $existing);
-    }
-
-    /**
-     * @return array{rules: array, messages: array, attributes: array}
-     */
-    protected function dynamicValidation(?int $publicationId): array
-    {
-        return app(FieldRuleBuilder::class)->build($this->dynamicFields, $publicationId);
-    }
-
-    /**
-     * Valor de extra_attributes a guardar. Conserva los valores de campos desactivados.
-     */
-    protected function extraForStorage(?array $existing): ?array
-    {
-        $type = $this->selectedDynamicType();
-
-        return $type ? FieldValues::forStorage($type->fields, $this->extra, $existing ?? []) : null;
     }
 
     protected function dynamicTypeId(): ?int

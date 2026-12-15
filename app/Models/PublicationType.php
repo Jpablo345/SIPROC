@@ -51,6 +51,16 @@ class PublicationType extends Model
         return Str::lower(Str::ascii(trim($name)));
     }
 
+    public function isArticle(): bool
+    {
+        return self::normalizeName($this->type_name) === 'articulo';
+    }
+
+    public function isBook(): bool
+    {
+        return self::normalizeName($this->type_name) === 'libro';
+    }
+
     /**
      * Id de un tipo por su nombre, sin distinguir mayúsculas ("articulo", "libro").
      * Lo usan las pantallas de Tipología para asignar el tipo del sistema que les corresponde.

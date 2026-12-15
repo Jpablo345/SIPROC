@@ -107,9 +107,16 @@ Solo el rol Administrador ve la sección "Administración" del menú.
 
 - `/administracion/usuarios`: cambia el rol de una cuenta (una cuenta tiene un solo rol), la desactiva o la vuelve a activar. Una cuenta desactivada no entra ni con contraseña ni con Google, y si tenía la sesión abierta la pierde. Nadie cambia su propia cuenta, así siempre queda un administrador activo.
 - `/administracion/auditoria`: consulta de `audi_publication`, `audi_researcher`, `audi_publication_type_field` y `audi_users`. Las llenan triggers de PostgreSQL; la aplicación solo las lee. La contraseña nunca se guarda, solo que cambió.
-- Una publicación se audita completa: sus datos, la revista y el DOI, los datos del libro, los campos de su tipo y los autores, con el valor de antes y el de después. `SavePublicationAction` toca varias tablas al guardar, así que publica un identificador en `app.audit_operation` y los triggers lo juntan todo en un solo movimiento. Guardar sin cambios no deja rastro.
+- Una publicación se audita completa: sus datos, la revista y el DOI, los datos del libro, los campos de su tipo y los autores, con el valor de antes y el de después. `SavePublicationAction` (ver "Registro de publicaciones") toca varias tablas al guardar, así que publica un identificador en `app.audit_operation` y los triggers lo juntan todo en un solo movimiento. Guardar sin cambios no deja rastro.
 - Los movimientos anteriores al 15 de diciembre de 2026 tienen menos detalle: entonces solo se guardaban el título, el año y los campos del tipo.
 - Para dar el rol Administrador a una cuenta que ya existe: `php artisan siproc:crear-admin --existente`.
+
+## Registro de publicaciones
+
+Una publicación se registra desde tres formularios: Registro general, Artículos científicos y Libros de investigación. Los tres usan las mismas reglas, que están en `App\Actions\Publicaciones\SavePublicationAction`: recibe lo que escribió la persona, lo limpia, lo valida según el tipo y lo guarda. Para agregar o cambiar una regla se toca solo esa clase. Los datos del formulario y su carga están en el trait `App\Livewire\Concerns\EditsPublication`.
+
+- El artículo exige la revista y el libro exige el ISBN y el tipo de libro. Los autores y el DOI pueden quedar pendientes.
+- Si una publicación cambia de tipo, los datos que el tipo nuevo no usa se borran. Antes de guardar, un aviso dice cuáles son y hay que aceptarlo.
 
 ## Campos de los tipos de publicación
 
