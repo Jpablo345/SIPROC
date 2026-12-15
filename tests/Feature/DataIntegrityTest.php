@@ -7,6 +7,7 @@ use App\Livewire\Publicaciones\FormularioPublicacion;
 use App\Livewire\Publicaciones\Journals;
 use App\Livewire\ResearcherSelector;
 use App\Models\Article;
+use App\Models\Event;
 use App\Models\Publication;
 use App\Models\Researcher;
 use App\Models\User;
@@ -15,6 +16,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Js;
 use Livewire\Livewire;
 use Livewire\Volt\Volt;
 use Tests\TestCase;
@@ -105,7 +107,7 @@ class DataIntegrityTest extends TestCase
             ->assertHasErrors(['document' => 'unique']);
     }
 
-    // ─── Borrados bloqueados por FK restrict ────────────────────────────────
+    // ─── Borrados bloqueados ────────────────────────────────────────────────
 
     public function test_a_journal_in_use_is_not_deleted(): void
     {
@@ -115,6 +117,46 @@ class DataIntegrityTest extends TestCase
         Livewire::test(Journals::class)->call('delete', $article->journal_issn);
 
         $this->assertDatabaseHas('journal', ['journal_issn' => $article->journal_issn]);
+    }
+
+    public function test_a_researcher_in_publications_or_events_is_not_deleted(): void
+    {
+        $this->actingAs(User::factory()->withRole('Administrador')->create());
+        $ana = Researcher::factory()->create(['name_1' => 'Ana', 'name_2' => null, 'last_name_1' => 'Díaz', 'last_name_2' => null]);
+        [$first, $second] = Publication::factory(2)->create();
+        [$congress, $forum] = Event::factory(2)->create();
+
+        $deleteShows = fn (string $type, string $message) => Volt::test('investigadores')
+            ->call('delete', $ana->researcher_id)
+            ->assertSeeHtml("type: '{$type}', message: " . Js::from($message));
+
+        $ana->publications()->attach($first, ['author_order' => 1]);
+        $deleteShows('error', 'No se puede eliminar a Ana Díaz: aparece en 1 publicación.');
+
+        $ana->publications()->attach($second, ['author_order' => 1]);
+        $ana->events()->attach($congress);
+        $deleteShows('error', 'No se puede eliminar a Ana Díaz: aparece en 2 publicaciones y 1 evento.');
+
+        $this->assertModelExists($ana);
+        $this->assertSame(2, $ana->publications()->count());
+        $this->assertSame(1, $ana->events()->count());
+
+        $ana->publications()->detach();
+        $ana->events()->attach($forum);
+        $deleteShows('error', 'No se puede eliminar a Ana Díaz: aparece en 2 eventos.');
+
+        $ana->events()->detach();
+        $deleteShows('success', 'Investigador eliminado.');
+        $this->assertModelMissing($ana);
+    }
+
+    public function test_a_researcher_is_not_deleted_without_permission(): void
+    {
+        $researcher = Researcher::factory()->create();
+
+        Volt::test('investigadores')->call('delete', $researcher->researcher_id)->assertDispatched('permission-denied');
+
+        $this->assertModelExists($researcher);
     }
 
     // ─── Años, timestamps, auditoría y prune (P3) ───────────────────────────

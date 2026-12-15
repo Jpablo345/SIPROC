@@ -3,6 +3,7 @@
 use App\Models\Institution;
 use App\Models\ResearchGroup;
 use App\Models\Researcher;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
@@ -109,13 +110,27 @@ new class extends Component {
 
     public function delete(int $researcherId): void
     {
-        //Researcher::where('researcher_id', $researcherId)->delete();
-        $researcher = Researcher::findOrFail($researcherId);
-        $this->authorize('delete', $researcher);
-        $researcher->delete();
+        DB::transaction(function () use ($researcherId) {
+            // Al borrar a una persona, la base de datos la quita en cascada de sus publicaciones y eventos.
+            // Con la fila bloqueada, nadie puede agregarla a otro registro entre la cuenta y el borrado.
+            $researcher = Researcher::lockForUpdate()->findOrFail($researcherId);
+            $this->authorize('delete', $researcher);
 
-        session()->flash('status', 'Investigador eliminado.');
-        $this->resetPage();
+            $records = collect([
+                ':count publicación|:count publicaciones' => $researcher->publications()->count(),
+                ':count evento|:count eventos' => $researcher->events()->count(),
+            ])->filter()->map(fn (int $total, string $label) => trans_choice($label, $total));
+
+            if ($records->isNotEmpty()) {
+                session()->flash('status', "No se puede eliminar a {$researcher->full_name}: aparece en {$records->join(' y ')}.");
+                return;
+            }
+
+            $researcher->delete();
+
+            session()->flash('status', 'Investigador eliminado.');
+            $this->resetPage();
+        });
     }
 
     public function getResearchersProperty()
