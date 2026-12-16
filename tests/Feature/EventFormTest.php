@@ -155,6 +155,63 @@ class EventFormTest extends TestCase
             ->assertSee('Título de la ponencia');
     }
 
+    /**
+     * El navegador envía el formulario y el selector en la misma petición, cada uno con los cambios sin guardar.
+     * Lo que decide el formulario (vaciarse o abrir otro evento) gana sobre esos cambios.
+     */
+    public function test_unsaved_changes_do_not_leak_when_the_form_is_emptied_or_changed(): void
+    {
+        $event = $this->savedEvent();
+        $other = Event::factory()->create();
+        $eva = Researcher::factory()->create();
+        $other->researchers()->attach($eva, ['participation_type' => 'Ponente', 'presentation_title' => 'Suelos']);
+        $changes = ['0.participation_type' => 'Asistente', '0.presentation_title' => 'Otro título', '1.participation_type' => 'Asistente'];
+
+        $this->assertSame([[], []], $this->speakersAfter($event, $changes, 'cancelEdit'));
+
+        $expected = [$other->researcherEvents()->with('researcher.researchGroup')->sole()->toOption()];
+        $this->assertSame([$expected, $expected], $this->speakersAfter($event, $changes, 'edit', $other->event_id));
+
+        // Guardar va al final: cambia el evento.
+        $this->assertSame([[], []], $this->speakersAfter($event, $changes, 'save'));
+        $this->assertSame(['Asistente', 'Asistente'], array_column($this->participations($event), 'participation_type'));
+    }
+
+    /**
+     * Abre el evento, cambia datos de los conferencistas y llama a un método del formulario.
+     *
+     * @return array{array, array} Conferencistas que quedan en el formulario y en el selector.
+     */
+    private function speakersAfter(Event $event, array $changes, string $method, mixed ...$params): array
+    {
+        preg_match_all('/wire:snapshot="([^"]+)"/', $this->get('/tipologia/divulgacion-publica')->assertOk()->getContent(), $matches);
+        $snapshots = collect($matches[1])
+            ->map(fn (string $snapshot) => html_entity_decode($snapshot, ENT_QUOTES))
+            ->keyBy(fn (string $snapshot) => json_decode($snapshot, true)['memo']['name']);
+        $form = $snapshots['tipologia.generacion.eventos'];
+        $selector = $snapshots['researcher-selector'];
+
+        $send = function (array $changes, string $method, array $params) use (&$form, &$selector): void {
+            $updates = fn (string $property) => (object) collect($changes)->mapWithKeys(fn ($value, $path) => ["{$property}.{$path}" => $value])->all();
+
+            [$form, $selector] = $this->withHeader('X-Livewire', '')->postJson(app('livewire')->getUpdateUri(), ['components' => [
+                ['snapshot' => $form, 'updates' => $updates('selectedSpeakers'), 'calls' => [['path' => '', 'method' => $method, 'params' => $params]]],
+                ['snapshot' => $selector, 'updates' => $updates('selected'), 'calls' => []],
+            ]])->assertOk()->json('components.*.snapshot');
+        };
+
+        $send([], 'edit', [$event->event_id]);
+        $send($changes, $method, $params);
+
+        // Livewire guarda cada lista como [valor, metadatos].
+        $plain = fn (string $snapshot, string $property) => array_map(
+            fn (array $row) => $row[0],
+            json_decode($snapshot, true)['data'][$property][0],
+        );
+
+        return [$plain($form, 'selectedSpeakers'), $plain($selector, 'selected')];
+    }
+
     public function test_the_table_and_the_researcher_page_show_each_participation(): void
     {
         $this->savedEvent();
