@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Attributes\ModelableRows;
 use App\Livewire\Forms\ResearcherForm;
 use App\Models\Institution;
 use App\Models\Researcher;
@@ -10,7 +11,6 @@ use App\Models\ResearchGroup;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Modelable;
 use Livewire\Component;
 
 /**
@@ -25,7 +25,7 @@ use Livewire\Component;
 class ResearcherSelector extends Component
 {
     /** @var list<array<string, mixed>> Filas de Researcher::toOption() o, en un evento, de ResearcherEvent::toOption(). */
-    #[Modelable]
+    #[ModelableRows]
     public array $selected = [];
 
     #[Locked]
