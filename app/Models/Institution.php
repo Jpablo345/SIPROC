@@ -33,6 +33,11 @@ class Institution extends Model
         return $this->hasMany(Researcher::class, 'institution_id', 'institution_id');
     }
 
+    public function supervisedWorks(): HasMany
+    {
+        return $this->hasMany(SupervisedWork::class, 'institution_id', 'institution_id');
+    }
+
     public function hostEvents(): HasMany
     {
         return $this->hasMany(Event::class, 'host_institution_id', 'institution_id');

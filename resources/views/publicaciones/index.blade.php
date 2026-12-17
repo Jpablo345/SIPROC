@@ -94,7 +94,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
                     <x-text-input id="filter-search" wire:model.live.debounce.300ms="search" type="search"
-                        placeholder="Buscar por título, autor, tipo o año" class="w-full pl-10" />
+                        placeholder="Buscar por título, persona, tipo o año" class="w-full pl-10" />
                 </div>
 
                 @unless ($typeId)
@@ -194,20 +194,21 @@
 
                 @forelse ($this->publications as $publication)
                     @php
-                        $authors = $publication->authors;
-                        $authorNames = $authors->map(fn ($r) => trim(implode(' ', array_filter([
-                            $r->name_1, $r->name_2, $r->last_name_1, $r->last_name_2,
-                        ]))))->filter()->values();
+                        $authorNames = $publication->author_names;
                         $groups = $publication->researchers->pluck('researchGroup.group_name')->filter()->unique()->implode(', ') ?: '—';
                         $institutions = $publication->researchers->pluck('affiliation')->filter()->unique()->implode(', ') ?: '—';
                         $article = $publication->article;
                         $book = $publication->book;
+                        $work = $publication->supervisedWork;
 
                         $details = array_filter([
                             'Ámbito' => $publication->scope,
                             'País' => $publication->country_publication,
                             'Grupo' => $groups !== '—' ? $groups : null,
-                            'Institución' => $institutions !== '—' ? $institutions : null,
+                            'Filiación' => $institutions !== '—' ? $institutions : null,
+                            'Dirección' => $publication->direction,
+                            ...$work->details ?? [],
+                            'Calidad según Minciencias' => $work?->quality,
                             'Revista' => $article?->journal?->journal_name,
                             'ISSN' => $article?->journal_issn,
                             'Categoría de la revista' => $article?->journal?->category,
@@ -225,10 +226,10 @@
                                 <a href="{{ route('publicaciones.show', $publication->publication_id) }}" wire:navigate
                                     class="font-semibold text-siproc-ink hover:text-siproc-red-dark dark:text-white dark:hover:text-red-300">{{ $publication->title }}</a>
                                 <div class="mt-1.5 flex items-center gap-2">
-                                    @if ($authors->isNotEmpty())
+                                    @if ($authorNames->isNotEmpty())
                                         <div class="flex shrink-0 -space-x-2">
-                                            @foreach ($authors->take(3) as $autor)
-                                                <x-avatar :name="$autor->full_name" size="xs" class="ring-2 ring-white dark:ring-gray-900" />
+                                            @foreach ($authorNames->take(3) as $name)
+                                                <x-avatar :name="$name" size="xs" class="ring-2 ring-white dark:ring-gray-900" />
                                             @endforeach
                                         </div>
                                     @endif
@@ -243,7 +244,9 @@
                                         @endif
                                     </p>
                                 </div>
-                                @if ($publication->scope || $publication->country_publication)
+                                @if ($work)
+                                    <p class="mt-0.5 text-xs text-slate-500">{{ $publication->direction ?: 'Sin director registrado' }}</p>
+                                @elseif ($publication->scope || $publication->country_publication)
                                     <p class="mt-0.5 text-xs text-slate-500">
                                         {{ collect([$publication->scope, $publication->country_publication])->filter()->implode(' · ') }}
                                     </p>
@@ -280,7 +283,7 @@
                             <td colspan="5" class="px-4 py-4">
                                 <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                                     <div class="sm:col-span-2 lg:col-span-3">
-                                        <dt class="form-label">Autores</dt>
+                                        <dt class="form-label">{{ $work ? 'Estudiantes' : 'Autores' }}</dt>
                                         <dd class="mt-1 text-slate-700">{{ $authorNames->implode(', ') ?: '—' }}</dd>
                                     </div>
                                     @foreach ($details as $label => $value)

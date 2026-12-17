@@ -5,7 +5,7 @@ namespace App\Livewire\Fichas;
 use App\Models\Publication;
 use Livewire\Component;
 
-/** Ficha de solo lectura de una publicación: datos, autores, revista o libro y campos del tipo. */
+/** Ficha de solo lectura de una publicación: datos, autores, revista, libro o trabajo dirigido y campos del tipo. */
 class FichaPublicacion extends Component
 {
     public Publication $publication;
@@ -18,6 +18,7 @@ class FichaPublicacion extends Component
             'researchers.institution',
             'article.journal',
             'book.bookType',
+            'supervisedWork.institution',
             'creator:id,name',
         ]);
     }

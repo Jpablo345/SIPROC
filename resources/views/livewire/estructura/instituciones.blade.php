@@ -81,6 +81,14 @@ new class extends Component {
         //Institution::where('institution_id', $institutionId)->delete();
         $institution = Institution::findOrFail($institutionId);
         $this->authorize('delete', $institution);
+
+        // supervised_work.institution_id es obligatorio y tiene FK restrict.
+        if ($institution->supervisedWorks()->exists()) {
+            session()->flash('status', 'No se puede eliminar: hay tesis o trabajos de grado de esta institución.');
+
+            return;
+        }
+
         $institution->delete();
 
         session()->flash('status', 'Institución eliminada.');

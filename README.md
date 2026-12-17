@@ -128,21 +128,32 @@ Los eventos se registran en "Divulgación pública de la ciencia". Cada persona 
 
 ## Tipologías
 
-Cada tipo de publicación pertenece a una de las cinco tipologías del producto de Minciencias, que se elige al crearlo en `/publicaciones/tipos`. La lista es fija y está en `App\Support\Typology`; la base de datos la comprueba con un CHECK. Artículo y Libro siempre son de Generación de nuevo conocimiento.
+Cada tipo de publicación pertenece a una de las cinco tipologías del producto de Minciencias, que se elige al crearlo en `/publicaciones/tipos`. La lista es fija y está en `App\Support\Typology`; la base de datos la comprueba con un CHECK. Artículo y Libro siempre son de Generación de nuevo conocimiento, y las tesis y trabajos de grado, de Formación de recurso humano.
 
 - El menú muestra cada tipo dentro de su tipología. Su página, `/tipologia/tipos/{id}`, es el registro general con un solo tipo: tiene los mismos filtros, formulario y reportes.
 - El registro general se puede filtrar por tipología y el panel muestra cuántos productos hay en cada una.
 - Los tipos que ya existían antes de este cambio quedan "Sin tipología" y no salen en el menú hasta que alguien los edite y elija una.
 
+## Trabajos dirigidos
+
+"Tesis de doctorado", "Trabajo de grado de maestría" y "Trabajo de grado de pregrado" son tipos del sistema con los datos que Minciencias verifica: estudiantes, programa, institución, inicio de la dirección, fecha de grado y distinción. Solo se registran trabajos ya aprobados.
+
+- Los estudiantes se guardan por nombre y no son investigadores. Los investigadores de la publicación son quienes dirigen el trabajo, cada uno como Director, Codirector o Tutor (`researcher_publication.role`), y la producción cuenta para sus grupos.
+- El año de la publicación es el de la fecha de grado. La calidad es A con distinción y B sin ella (`SupervisedWork::$quality`).
+- La institución que viene elegida es la de `SIPROC_INSTITUCION` (por defecto, UFPSO). Debe llamarse igual en el catálogo.
+- Una institución con trabajos dirigidos no se puede eliminar.
+
+Para los demás productos de Formación de recurso humano hay plantillas con los campos que pide Minciencias (`App\Support\TypeTemplate`). Se eligen al crear el tipo y después los campos se ajustan como los de cualquier otro. "Proyecto de investigación" ya viene creado.
+
 ## Campos de los tipos de publicación
 
-Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes y administradores crean tipos; un docente solo configura los suyos. Artículo y Libro son tipos del sistema: su nombre y sus campos de base (revista, DOI, ISBN, editorial...) no cambian, y solo el Administrador les agrega o quita campos adicionales. Vienen con "Indexación" en Artículo y "E-ISBN" en Libro.
+Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes y administradores crean tipos; un docente solo configura los suyos. Artículo, Libro y los trabajos dirigidos son tipos del sistema: su nombre y sus campos de base (revista, DOI, ISBN, estudiantes...) no cambian, y solo el Administrador les agrega o quita campos adicionales. Vienen con "Indexación" en Artículo y "E-ISBN" en Libro.
 
 ## Exportaciones
 
 El Excel no tiene límite de filas. El PDF admite hasta 300 publicaciones por exportación (`IndexPublicaciones::PDF_MAX_ROWS`), porque DomPDF consume mucha memoria con tablas grandes. Durante el PDF el límite de memoria sube a 256 MB si el de PHP es menor.
 
-Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Los tipos sin publicaciones no aparecen. El reparto está en `App\Exports\Report\PublicationReport`, y las columnas de cada tipo, con su valor y su ancho en los dos formatos, en `App\Exports\Report\ReportSection`: un dato nuevo se agrega ahí.
+Los dos separan las publicaciones por tipo: el Excel crea una hoja por tipo con una columna por cada campo, y el PDF una sección por tipo. Las tesis y los trabajos de grado van juntos en "Trabajos dirigidos". Los tipos sin publicaciones no aparecen. El reparto está en `App\Exports\Report\PublicationReport`, y las columnas de cada tipo, con su valor y su ancho en los dos formatos, en `App\Exports\Report\ReportSection`: un dato nuevo se agrega ahí.
 
 En el Excel cada autor ocupa una fila. Los datos de la publicación se combinan sobre las filas de sus autores, y el grupo y la institución sobre los autores seguidos que los comparten. La hoja es `App\Exports\PublicationSheet`. En el PDF los autores van en una sola celda, uno por línea, con su filiación entre paréntesis.
 

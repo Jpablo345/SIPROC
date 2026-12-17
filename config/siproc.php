@@ -16,6 +16,12 @@ return [
     'menu' => env('SIPROC_MENU', 'rojo'),
 
     /*
+     * Nombre de la institución propia, como está en el catálogo de instituciones. Es la que viene
+     * elegida al registrar un trabajo dirigido. Si no existe, no viene ninguna.
+     */
+    'institucion' => env('SIPROC_INSTITUCION', 'UFPSO'),
+
+    /*
      * Foto del panel izquierdo del login. Si el archivo existe en public/, se muestra;
      * si no, el panel queda solo con el texto institucional.
      * El manual pide fotos luminosas, de buena calidad y con emoción positiva.

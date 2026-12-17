@@ -147,7 +147,7 @@
                         @foreach($before as $column)
                             <th style="width: {{ $column->pdfWidth }}%">{{ $column->heading }}</th>
                         @endforeach
-                        <th style="width: {{ $widths['authors'] }}%">Autores (filiación)</th>
+                        <th style="width: {{ $widths['authors'] }}%">{{ $section->people }} (filiación)</th>
                         <th style="width: {{ $widths['groups'] }}%">Grupo de investigación</th>
                         @foreach($after as $column)
                             <th style="width: {{ $column->pdfWidth }}%">{{ $column->heading }}</th>
@@ -183,7 +183,11 @@
                                 @endif
                             @endforeach
                             <td>
-                                {!! $lines($authors->map(fn ($a) => ($a['name'] ?? '—').($a['affiliation'] ? " ({$a['affiliation']})" : ''))) !!}
+                                {!! $lines($authors->map(function ($a) {
+                                    $notes = implode(', ', array_filter([$a['role'], $a['affiliation']]));
+
+                                    return ($a['name'] ?? '—').($notes ? " ({$notes})" : '');
+                                })) !!}
                             </td>
                             <td>
                                 {!! $lines($authors->pluck('group')->filter()->unique()) !!}

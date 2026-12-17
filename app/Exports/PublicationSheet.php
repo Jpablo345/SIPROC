@@ -129,7 +129,7 @@ class PublicationSheet extends StringValueBinder implements FromArray, WithColum
         return [
             new ReportColumn('N°', $empty, 6),
             ...$this->section->before,
-            new ReportColumn('AUTORES', $empty, 40),
+            new ReportColumn(mb_strtoupper($this->section->people), $empty, 40),
             new ReportColumn('GRUPO DE INVESTIGACIÓN', $empty, 28),
             new ReportColumn('FILIACIÓN INSTITUCIONAL', $empty, 28),
             ...$this->section->after,
@@ -146,11 +146,11 @@ class PublicationSheet extends StringValueBinder implements FromArray, WithColum
         $shared[0] = $number;
 
         $authors = $this->section->authors($publication)
-            ->whenEmpty(fn ($none) => $none->push(['name' => null, 'group' => null, 'affiliation' => null]))
+            ->whenEmpty(fn ($none) => $none->push(['name' => null, 'group' => null, 'affiliation' => null, 'role' => null]))
             ->all();
 
         $rows = array_map(fn (array $author) => array_replace($shared, [
-            $authorColumn => $author['name'] ?? self::EMPTY,
+            $authorColumn => ($author['name'] ?? self::EMPTY).($author['role'] ? " ({$author['role']})" : ''),
             $authorColumn + 1 => $author['group'] ?? self::EMPTY,
             $authorColumn + 2 => $author['affiliation'] ?? self::EMPTY,
         ]), $authors);

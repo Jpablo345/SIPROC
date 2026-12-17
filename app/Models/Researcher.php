@@ -48,7 +48,7 @@ class Researcher extends Model
     {
         return $this->belongsToMany(Publication::class, 'researcher_publication', 'researcher_id', 'publication_id')
             ->using(ResearcherPublication::class)
-            ->withPivot('author_order');
+            ->withPivot('author_order', 'role');
     }
 
     public function researcherEvents(): HasMany

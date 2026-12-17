@@ -4,6 +4,7 @@ namespace App\Support\Audit;
 
 use App\Models\AudiPublication;
 use App\Models\Publication;
+use App\Models\PublicationType;
 use App\Models\PublicationTypeField;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -23,6 +24,12 @@ class PublicationSource extends AuditSource
         'book_type' => 'Tipo de libro',
         'editorial' => 'Editorial',
         'means_of_dissemination' => 'Medio de difusión',
+        'students' => 'Estudiantes',
+        'program' => 'Programa académico',
+        'institution' => 'Institución',
+        'start_date' => 'Inicio de la dirección',
+        'graduation_date' => 'Fecha de grado',
+        'distinction' => 'Distinción',
     ];
 
     public function label(): string
@@ -32,7 +39,7 @@ class PublicationSource extends AuditSource
 
     public function searchPlaceholder(): string
     {
-        return 'Buscar por título, autor, DOI o ISBN';
+        return 'Buscar por título, autor, estudiante, DOI o ISBN';
     }
 
     public function query(): Builder
@@ -44,8 +51,8 @@ class PublicationSource extends AuditSource
     {
         $query->whereRaw(<<<'SQL'
             concat_ws(' ', title,
-                datos_antes->>'title', datos_antes->>'authors', datos_antes->>'doi', datos_antes->>'book_isbn',
-                datos_despues->>'title', datos_despues->>'authors', datos_despues->>'doi', datos_despues->>'book_isbn') ilike ?
+                datos_antes->>'title', datos_antes->>'authors', datos_antes->>'students', datos_antes->>'doi', datos_antes->>'book_isbn',
+                datos_despues->>'title', datos_despues->>'authors', datos_despues->>'students', datos_despues->>'doi', datos_despues->>'book_isbn') ilike ?
             SQL, ["%{$term}%"]);
     }
 
@@ -58,7 +65,7 @@ class PublicationSource extends AuditSource
             $publication = $current->get($row->publication_id);
             $before = $row->datos_antes ?? [];
             $after = $row->datos_despues ?? [];
-            // Un movimiento que solo tocó el artículo, el libro o los autores no trae el tipo.
+            // Un movimiento que solo tocó el artículo, el libro, el trabajo dirigido o los autores no trae el tipo.
             $type = $after['type'] ?? $before['type'] ?? $publication?->type?->type_name;
             $changes = $row->accion === 'U' && $row->datos_despues === null
                 ? []
@@ -85,6 +92,7 @@ class PublicationSource extends AuditSource
         $new = $after['extra'] ?? [];
         $labels = [];
         $definitions = [];
+        $people = (new PublicationType(['type_name' => $type ?? '']))->isSupervisedWork() ? 'Dirección' : 'Autores';
 
         foreach (array_keys($old + $new) as $key) {
             // La misma clave puede existir en varios tipos: primero se busca en el de la publicación.
@@ -96,7 +104,7 @@ class PublicationSource extends AuditSource
         return [
             ...$this->diff($before, $after, self::LABELS),
             ...$this->diff($old, $new, $labels, fn (string $key, mixed $value) => $definitions[$key]?->display($value) ?? self::text($value)),
-            ...$this->diff($before, $after, ['authors' => 'Autores']),
+            ...$this->diff($before, $after, ['authors' => $people]),
         ];
     }
 }

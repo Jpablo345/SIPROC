@@ -2,8 +2,8 @@
     <div class="card">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">{{ $forEvent ? 'Conferencistas' : 'Autores' }}</h4>
-                <p class="text-xs text-slate-500">{{ $forEvent ? 'Busca por nombre o documento.' : 'Busca por nombre o documento. El orden de la lista es el de firma.' }}</p>
+                <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">{{ $this->texts['title'] }}</h4>
+                <p class="text-xs text-slate-500">{{ $this->texts['help'] }}</p>
             </div>
             <button type="button" x-on:click="$dispatch('open-modal', 'crear-investigador'); $wire.openResearcherForm()"
                 class="btn btn-outline">
@@ -57,6 +57,15 @@
                                         <option value="{{ $type }}">{{ $type }}</option>
                                     @endforeach
                                 </select>
+                            @elseif ($directing)
+                                <select wire:model="selected.{{ $index }}.role" class="field" aria-label="Papel de {{ $person['name'] }}">
+                                    @if (! ($person['role'] ?? null))
+                                        <option value="">Elige el papel</option>
+                                    @endif
+                                    @foreach (\App\Models\ResearcherPublication::ROLES as $role)
+                                        <option value="{{ $role }}">{{ $role }}</option>
+                                    @endforeach
+                                </select>
                             @elseif (count($selected) > 1)
                                 <button type="button" wire:click="move({{ $index }}, -1)" @disabled($loop->first)
                                     class="btn btn-sm btn-outline disabled:opacity-30" title="Subir"
@@ -81,7 +90,7 @@
                 </div>
             @empty
                 <div class="rounded-xl border border-dashed border-siproc-line bg-white/60 table-empty">
-                    {{ $forEvent ? 'No has agregado conferencistas todavía.' : 'No has agregado autores todavía.' }}
+                    {{ $this->texts['empty'] }}
                 </div>
             @endforelse
         </div>

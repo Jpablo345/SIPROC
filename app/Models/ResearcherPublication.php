@@ -10,6 +10,9 @@ class ResearcherPublication extends Pivot
 {
     use HasFactory;
 
+    /** Papel de quien dirige un trabajo dirigido. En las demás publicaciones role es nulo: son autores. */
+    public const ROLES = ['Director', 'Codirector', 'Tutor'];
+
     protected $table = 'researcher_publication';
     public $incrementing = false;
     public $timestamps = false;
@@ -18,6 +21,7 @@ class ResearcherPublication extends Pivot
         'publication_id',
         'researcher_id',
         'author_order',
+        'role',
     ];
 
     public function publication(): BelongsTo

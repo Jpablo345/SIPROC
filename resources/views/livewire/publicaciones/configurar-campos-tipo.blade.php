@@ -22,9 +22,8 @@
 
         @if ($this->type->is_system)
             <p class="max-w-3xl text-sm text-slate-600">
-                Aquí van los campos adicionales de este tipo. Los que ya trae el formulario (título, año,
-                {{ \App\Models\PublicationType::normalizeName($this->type->type_name) === 'libro' ? 'ISBN, editorial' : 'revista, DOI' }}
-                y los demás) son fijos. Los cambios se ven en los formularios, las fichas y los reportes.
+                Aquí van los campos adicionales de este tipo. Los que ya trae el formulario (título,
+                {{ $this->type->fixed_fields }} y los demás) son fijos. Los cambios se ven en los formularios, las fichas y los reportes.
             </p>
         @endif
 
