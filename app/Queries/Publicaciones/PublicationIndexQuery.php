@@ -4,6 +4,7 @@ namespace App\Queries\Publicaciones;
 
 use App\Models\Publication;
 use App\Models\PublicationType;
+use App\Support\Typology;
 use Illuminate\Database\Eloquent\Builder;
 
 class PublicationIndexQuery
@@ -17,6 +18,7 @@ class PublicationIndexQuery
     {
         $term = trim($filters['search'] ?? '');
         $year = trim($filters['year'] ?? '');
+        $typology = trim($filters['typology'] ?? '');
         $type = trim($filters['type'] ?? '');
         $group = trim($filters['group'] ?? '');
         $author = trim($filters['author'] ?? '');
@@ -31,6 +33,10 @@ class PublicationIndexQuery
             ])
             ->when($term !== '', fn (Builder $query) => $query->whereIn('publication.publication_id', $this->matches($term)))
             ->when($year !== '', fn (Builder $query) => $query->where('publication_year', $year))
+            ->when($typology !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
+                ->whereIn('type_id', PublicationType::ofTypology($typology)->select('type_id'))
+                // Una publicación sin tipo tampoco tiene tipología.
+                ->when($typology === Typology::NONE, fn (Builder $q) => $q->orWhereNull('type_id'))))
             ->when($type !== '', fn (Builder $query) => $query->where('type_id', $type))
             ->when($group !== '', function (Builder $query) use ($group): void {
                 $query->whereHas('researchers.researchGroup', function (Builder $groupQuery) use ($group): void {

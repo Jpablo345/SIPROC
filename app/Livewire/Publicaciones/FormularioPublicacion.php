@@ -18,12 +18,16 @@ class FormularioPublicacion extends Component
 
     public ?int $type_id = null;
 
-    public function mount(?int $publicationId = null): void
+    /** @param  int|null  $typeId  Tipo ya elegido al registrar desde la página de ese tipo. */
+    public function mount(?int $publicationId = null, ?int $typeId = null): void
     {
         $this->publicationId = $publicationId;
 
         if ($publicationId) {
             $this->cargarPublicacion($publicationId);
+        } elseif ($typeId) {
+            $this->type_id = $typeId;
+            $this->clearTypeData();
         }
     }
 

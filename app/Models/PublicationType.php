@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use App\Models\Concerns\HasCreator;
+use App\Support\Typology;
 
 
 class PublicationType extends Model
@@ -19,13 +21,37 @@ class PublicationType extends Model
     // is_system no es asignable: solo la migración marca Articulo y Libro.
     protected $fillable = [
         'type_name',
+        'typology',
     ];
 
     protected function casts(): array
     {
         return [
             'is_system' => 'boolean',
+            'typology' => Typology::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Artículo y Libro siempre son de esta tipología, aunque se creen a mano en una instalación nueva.
+        static::saving(function (PublicationType $type): void {
+            if ($type->isArticle() || $type->isBook()) {
+                $type->typology = Typology::Generacion;
+            }
+        });
+    }
+
+    /**
+     * Tipos de una tipología (el valor del enum). Typology::NONE trae los que nadie ha clasificado y vacío, todos.
+     */
+    public function scopeOfTypology(Builder $query, ?string $typology): Builder
+    {
+        return match ($typology ?? '') {
+            '' => $query,
+            Typology::NONE => $query->whereNull('typology'),
+            default => $query->where('typology', $typology),
+        };
     }
 
     public function publications(): HasMany

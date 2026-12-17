@@ -20,7 +20,7 @@
                         {{ $editingId ? 'Editar tipo' : 'Nuevo tipo' }}
                     </h3>
                     <p class="eyebrow">
-                        {{ $editingId ? 'Cambia el nombre del tipo' : 'Al crearlo podrás definir los campos de su formulario' }}
+                        {{ $editingId ? 'Cambia el nombre o la tipología del tipo' : 'Al crearlo podrás definir los campos de su formulario' }}
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -39,10 +39,23 @@
 
             <x-flash-status />
 
-            <div class="mt-6">
-                <x-input-label for="type_name" :value="'Nombre del tipo'" class="form-label" />
-                <x-text-input id="type_name" wire:model.defer="type_name" type="text" class="mt-2 block w-full" />
-                <x-input-error :messages="$errors->get('type_name')" class="mt-2" />
+            <div class="mt-6 grid gap-4 md:grid-cols-2">
+                <div>
+                    <x-input-label for="type_name" :value="'Nombre del tipo'" class="form-label" />
+                    <x-text-input id="type_name" wire:model.defer="type_name" type="text" class="mt-2 block w-full" />
+                    <x-input-error :messages="$errors->get('type_name')" class="mt-2" />
+                </div>
+                <div>
+                    <x-input-label for="typology" :value="'Tipología del producto'" class="form-label" />
+                    <select id="typology" wire:model="typology" class="mt-2 block w-full field">
+                        <option value="">Elige una tipología</option>
+                        @foreach (\App\Support\Typology::cases() as $option)
+                            <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">El tipo aparecerá en el menú, dentro de esta tipología.</p>
+                    <x-input-error :messages="$errors->get('typology')" class="mt-2" />
+                </div>
             </div>
         </div>
         @endif
@@ -63,6 +76,7 @@
                     <thead class="table-head">
                         <tr>
                             <th class="px-4 py-3">Nombre</th>
+                            <th class="px-4 py-3">Tipología</th>
                             <th class="px-4 py-3">Campos propios</th>
                             <th class="px-4 py-3">Publicaciones</th>
                             <th class="px-4 py-3 text-right">Acciones</th>
@@ -75,6 +89,13 @@
                                     {{ $type->type_name }}
                                     @if ($type->is_system)
                                         <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Sistema</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-slate-600">
+                                    @if ($type->typology)
+                                        {{ $type->typology->label() }}
+                                    @else
+                                        <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{{ \App\Support\Typology::NONE }}</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">{{ $type->is_system ? ($type->fields_count ? "Fijos y {$type->fields_count} más" : 'Fijos') : $type->fields_count }}</td>
@@ -106,7 +127,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4"><x-empty-state icon="tag" message="No hay tipos registrados todavía." /></td>
+                                <td colspan="5"><x-empty-state icon="tag" message="No hay tipos registrados todavía." /></td>
                             </tr>
                         @endforelse
                     </tbody>

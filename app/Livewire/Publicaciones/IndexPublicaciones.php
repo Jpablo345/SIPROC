@@ -6,6 +6,8 @@ use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
 use App\Queries\Publicaciones\PublicationIndexQuery;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
@@ -23,11 +25,16 @@ class IndexPublicaciones extends Component
     /** Con 300 publicaciones de varios autores DomPDF pasa de 128 MB, el límite por defecto de PHP. */
     private const PDF_MEMORY = '256M';
 
+    /** Tipo de la página cuando se abre desde el menú de tipologías; nulo en el registro general. */
+    #[Locked]
+    public ?int $typeId = null;
+
     // Filtros existentes
     public string $search = '';
 
     // Nuevos filtros
     public ?string $filterYear = '';
+    public ?string $filterTypology = '';
     public ?string $filterType = '';
     public ?string $filterGroup = '';
     public ?string $filterAuthor = '';
@@ -39,8 +46,10 @@ class IndexPublicaciones extends Component
     protected $listeners = ['publicacionGuardada' => 'handleSaved'];
 
     /** Desde la ficha de una publicación se llega con ?editar=ID para abrir directamente el formulario. */
-    public function mount(): void
+    public function mount(?int $type = null): void
     {
+        $this->typeId = $type ? PublicationType::findOrFail($type)->type_id : null;
+
         $id = request()->integer('editar');
         $publication = $id ? Publication::find($id) : null;
 
@@ -58,6 +67,16 @@ class IndexPublicaciones extends Component
 
     public function updatedFilterYear(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedFilterTypology(): void
+    {
+        // Un tipo de otra tipología dejaría la lista vacía.
+        if (! $this->types->contains('type_id', (int) $this->filterType)) {
+            $this->filterType = '';
+        }
+
         $this->resetPage();
     }
 
@@ -81,6 +100,7 @@ class IndexPublicaciones extends Component
     {
         $this->search = '';
         $this->filterYear = '';
+        $this->filterTypology = '';
         $this->filterType = '';
         $this->filterGroup = '';
         $this->filterAuthor = '';
@@ -91,6 +111,7 @@ class IndexPublicaciones extends Component
     {
         return !empty($this->search) ||
             !empty($this->filterYear) ||
+            !empty($this->filterTypology) ||
             !empty($this->filterType) ||
             !empty($this->filterGroup) ||
             !empty($this->filterAuthor);
@@ -140,7 +161,8 @@ class IndexPublicaciones extends Component
         return app(PublicationIndexQuery::class)->build([
             'search' => $this->search,
             'year' => $this->filterYear,
-            'type' => $this->filterType,
+            'typology' => $this->filterTypology,
+            'type' => (string) ($this->typeId ?? $this->filterType),
             'group' => $this->filterGroup,
             'author' => $this->filterAuthor,
         ]);
@@ -211,9 +233,18 @@ class IndexPublicaciones extends Component
             ->pluck('publication_year');
     }
 
-    public function getTypesProperty()
+    /** Tipos del filtro: los de la tipología elegida, o todos. */
+    public function getTypesProperty(): Collection
     {
-        return PublicationType::orderBy('type_name')->get();
+        return PublicationType::query()
+            ->ofTypology($this->filterTypology)
+            ->orderBy('type_name')
+            ->get();
+    }
+
+    public function getPageTypeProperty(): ?PublicationType
+    {
+        return $this->typeId ? PublicationType::findOrFail($this->typeId) : null;
     }
 
     public function getGroupsProperty()
