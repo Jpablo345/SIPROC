@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\PublicationType;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Datos de prueba con aspecto real para revisar la interfaz: instituciones, grupos,
- * investigadores, revistas, artículos, libros, tesis y eventos entre 2016 y el año actual.
+ * investigadores, revistas, artículos, libros, trabajos dirigidos y eventos entre 2016 y el año actual.
  *
  * Solo agrega filas: no borra ni modifica lo que ya existe, y se puede correr varias veces
  * sin duplicar (cada registro se busca por su clave natural antes de crearlo).
@@ -40,9 +41,7 @@ class DatosDePruebaSeeder extends Seeder
 
             $this->articulos($tipos['articulo'], $revistas, $investigadores);
             $this->libros($tipos['libro'], $tiposLibro, $investigadores);
-            if ($tipos['tesis']) {
-                $this->tesis($tipos['tesis'], $investigadores);
-            }
+            $this->trabajosDirigidos($instituciones, $investigadores);
             $this->eventos($instituciones, $investigadores);
         });
 
@@ -208,7 +207,7 @@ class DatosDePruebaSeeder extends Seeder
         $libro = $buscar(['libro', 'libros'])
             ?? $this->buscarOCrear('publication_type', 'type_id', ['type_name' => 'Libro'], ['typology' => 'generacion']);
 
-        return ['articulo' => $articulo, 'libro' => $libro, 'tesis' => $buscar(['tesis'])];
+        return ['articulo' => $articulo, 'libro' => $libro];
     }
 
     private function articulos(int $tipo, array $revistas, array $investigadores): void
@@ -316,21 +315,43 @@ class DatosDePruebaSeeder extends Seeder
         }
     }
 
-    private function tesis(int $tipo, array $investigadores): void
+    /** @param  array<string, int>  $instituciones */
+    private function trabajosDirigidos(array $instituciones, array $investigadores): void
     {
+        $tipos = PublicationType::pluck('type_id', 'type_name');
         $lista = [
-            ['Sistema de información para el seguimiento de egresados', 'software', 'Ingenieria de software'],
-            ['Aplicación móvil para el reporte de daños en la malla vial', 'civil', 'Gestion de infraestructura'],
-            ['Diseño de un secador solar para cacao', 'energia', 'Energia solar termica'],
-            ['Plan de negocios para una asociación de productores de aguacate', 'gestion', 'Emprendimiento rural'],
-            ['Uso de videojuegos educativos en la enseñanza de fracciones', 'educacion', 'Didactica de las matematicas'],
-            ['Evaluación de bioinsumos en el cultivo de cebolla', 'agro', 'Agricultura sostenible'],
+            ['Sistema de información para el seguimiento de egresados', 'Trabajo de grado de pregrado', 'software', 'UFPSO', 'Ingeniería de Sistemas', 'Meritoria', ['Kevin Andrés Solano Ruedas', 'Paula Ximena Santiago Ortiz']],
+            ['Aplicación móvil para el reporte de daños en la malla vial', 'Trabajo de grado de pregrado', 'civil', 'UFPSO', 'Ingeniería Civil', 'Sin distinción', ['Brayan Stiven Lázaro Pineda']],
+            ['Diseño de un secador solar para cacao', 'Trabajo de grado de pregrado', 'energia', 'UFPSO', 'Ingeniería Mecánica', 'Sin distinción', ['Yuliana Torres Carreño', 'Sergio Iván Melo Pérez']],
+            ['Plan de negocios para una asociación de productores de aguacate', 'Trabajo de grado de pregrado', 'gestion', 'UFPSO', 'Administración de Empresas', 'Sin distinción', ['Leidy Johana Amaya Sánchez']],
+            ['Uso de videojuegos educativos en la enseñanza de fracciones', 'Trabajo de grado de maestría', 'educacion', 'UNIPAMPLONA', 'Maestría en Educación', 'Laureada', ['Martha Cecilia Ropero Vila']],
+            ['Evaluación de bioinsumos en el cultivo de cebolla', 'Trabajo de grado de maestría', 'agro', 'UNAL', 'Maestría en Ciencias Agrarias', 'Sin distinción', ['Iván Darío Chinchilla Arias']],
+            ['Modelo de madurez para el gobierno de datos en universidades públicas', 'Tesis de doctorado', 'software', 'UIS', 'Doctorado en Ciencias de la Computación', 'Summa cum laude', ['Claudia Patricia Navas Ríos']],
         ];
 
-        foreach ($lista as [$titulo, $area, $tema]) {
-            $id = $this->publicacion($titulo, $this->anio(2019), $tipo, 'Nacional', 'Colombia', ['tema' => $tema]);
-            if ($id !== null) {
-                $this->autores($id, $investigadores[$area], 2);
+        foreach ($lista as [$titulo, $tipo, $area, $institucion, $programa, $distincion, $estudiantes]) {
+            $anio = min($this->anio(2019), (int) $this->ahora->year - 1);
+            $id = $this->publicacion($titulo, $anio, $tipos[$tipo], null, null);
+            if ($id === null) {
+                continue;
+            }
+
+            DB::table('supervised_work')->insert([
+                'publication_id' => $id,
+                'students' => json_encode($estudiantes, JSON_UNESCAPED_UNICODE),
+                'institution_id' => $instituciones[$institucion],
+                'program' => $programa,
+                'start_date' => ($anio - 1).'-02-15',
+                'graduation_date' => "{$anio}-09-20",
+                'distinction' => $distincion,
+            ]);
+            foreach ($this->elegir($investigadores[$area], mt_rand(1, 2)) as $orden => $investigador) {
+                DB::table('researcher_publication')->insert([
+                    'publication_id' => $id,
+                    'researcher_id' => $investigador,
+                    'author_order' => $orden + 1,
+                    'role' => ['Director', 'Codirector'][$orden],
+                ]);
             }
         }
     }
@@ -376,7 +397,7 @@ class DatosDePruebaSeeder extends Seeder
     }
 
     /** Crea la publicación si no existe otra con el mismo título; devuelve null si ya existía. */
-    private function publicacion(string $titulo, int $anio, int $tipo, string $alcance, string $pais, ?array $extra): ?int
+    private function publicacion(string $titulo, int $anio, int $tipo, ?string $alcance, ?string $pais, ?array $extra = null): ?int
     {
         if (DB::table('publication')->where('title', $titulo)->exists()) {
             return null;

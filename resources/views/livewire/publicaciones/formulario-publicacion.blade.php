@@ -23,6 +23,7 @@
                 <x-text-input id="title" wire:model.defer="title" type="text" class="mt-2 block w-full" />
                 <x-input-error :messages="$errors->get('title')" class="mt-2" />
             </div>
+            @if (! $this->isSupervisedWorkType())
             <div>
                 <x-input-label for="publication_year" :value="'Año'"
                     class="form-label" />
@@ -65,6 +66,7 @@
 
                 <x-input-error :messages="$errors->get('country_publication')" class="mt-2" />
             </div>
+            @endif
             <div>
                 <x-input-label for="type_id" :value="'Tipo'"
                     class="form-label" />
@@ -78,7 +80,7 @@
                 <x-input-error :messages="$errors->get('type_id')" class="mt-2" />
             </div>
             <div>
-                <x-input-label for="url" :value="'URL'"
+                <x-input-label for="url" :value="$this->isSupervisedWorkType() ? 'Enlace al repositorio (opcional)' : 'URL'"
                     class="form-label" />
                 <x-text-input id="url" wire:model.defer="url" type="url" class="mt-2 block w-full"
                     placeholder="https://" />
@@ -176,7 +178,74 @@
         </div>
     @endif
 
-    @if (! $this->isArticleType() && ! $this->isBookType() && $this->dynamicFields->isNotEmpty())
+    @if ($this->isSupervisedWorkType())
+        <div class="card">
+            <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">Datos del trabajo</h4>
+            <p class="text-xs text-slate-500">Solo se registran trabajos ya aprobados. El año es el de la fecha de grado.</p>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <fieldset class="md:col-span-2">
+                    <legend class="form-label">Estudiantes</legend>
+                    <div class="mt-2 space-y-2">
+                        @foreach ($students as $index => $student)
+                            <div class="flex gap-2" wire:key="student-{{ count($students) }}-{{ $index }}">
+                                <x-text-input wire:model="students.{{ $index }}" type="text" maxlength="150" class="block w-full"
+                                    placeholder="Nombres y apellidos" aria-label="Nombre del estudiante {{ $index + 1 }}" />
+                                @if (count($students) > 1)
+                                    <button type="button" wire:click="removeStudent({{ $index }})" class="btn btn-sm btn-danger"
+                                        aria-label="Quitar al estudiante {{ $index + 1 }}">Quitar</button>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" wire:click="addStudent" class="btn btn-sm btn-outline mt-2">+ Agregar estudiante</button>
+                    <x-input-error :messages="collect([$errors->get('students'), $errors->get('students.*')])->flatten()->unique()->all()" class="mt-2" />
+                </fieldset>
+                <div>
+                    <x-input-label for="program" :value="'Programa académico'" class="form-label" />
+                    <x-text-input id="program" wire:model="program" type="text" maxlength="150" class="mt-2 block w-full"
+                        placeholder="Ej: Ingeniería de Sistemas" />
+                    <x-input-error :messages="$errors->get('program')" class="mt-2" />
+                </div>
+                <div>
+                    <x-input-label for="institution_id" :value="'Institución'" class="form-label" />
+                    <select id="institution_id" wire:model="institution_id" class="mt-2 block w-full field">
+                        <option value="">Selecciona una institución</option>
+                        @foreach ($this->institutions as $institution)
+                            <option value="{{ $institution->institution_id }}">{{ $institution->institution_name }}</option>
+                        @endforeach
+                    </select>
+                    <x-input-error :messages="$errors->get('institution_id')" class="mt-2" />
+                </div>
+                <div>
+                    <x-input-label for="start_date" :value="'Inicio de la dirección'" class="form-label" />
+                    <x-text-input id="start_date" wire:model="start_date" type="date" :max="now()->toDateString()" class="mt-2 block w-full" />
+                    <x-input-error :messages="$errors->get('start_date')" class="mt-2" />
+                </div>
+                <div>
+                    <x-input-label for="graduation_date" :value="'Fecha de grado'" class="form-label" />
+                    <x-text-input id="graduation_date" wire:model="graduation_date" type="date" :max="now()->toDateString()" class="mt-2 block w-full" />
+                    <x-input-error :messages="$errors->get('graduation_date')" class="mt-2" />
+                </div>
+                <div>
+                    <x-input-label for="distinction" :value="'Distinción'" class="form-label" />
+                    <select id="distinction" wire:model="distinction" class="mt-2 block w-full field">
+                        <option value="">Selecciona una opción</option>
+                        @foreach ($this->distinctions() as $option)
+                            <option value="{{ $option }}">{{ $option }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">Con distinción la calidad es A; sin ella, B.</p>
+                    <x-input-error :messages="$errors->get('distinction')" class="mt-2" />
+                </div>
+                @foreach ($this->dynamicFields as $field)
+                    <x-dynamic-field :field="$field" :bag="$errors" id-prefix="pubextra" wire:key="pub-field-{{ $field->field_id }}" />
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @if (! $this->isArticleType() && ! $this->isBookType() && ! $this->isSupervisedWorkType() && $this->dynamicFields->isNotEmpty())
         <div class="card">
             <h4 class="text-sm font-semibold uppercase tracking-[0.2em] text-siproc-red">Datos de {{ $this->dynamicTypeName }}</h4>
 
@@ -189,7 +258,9 @@
     @endif
 
     <div>
-        <livewire:researcher-selector wire:model="selectedAuthors" />
-        <x-input-error :messages="collect($errors->get('selectedAuthors.*'))->flatten()->unique()->all()" class="mt-2" />
+        {{-- Con otra clave el selector se vuelve a crear al pasar de autores a directores, y conserva a las personas. --}}
+        <livewire:researcher-selector wire:model="selectedAuthors" :directing="$this->isSupervisedWorkType()"
+            :key="$this->isSupervisedWorkType() ? 'directing' : 'authors'" />
+        <x-input-error :messages="collect([$errors->get('selectedAuthors'), $errors->get('selectedAuthors.*')])->flatten()->unique()->all()" class="mt-2" />
     </div>
 </form>

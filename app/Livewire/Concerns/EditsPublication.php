@@ -4,6 +4,7 @@ namespace App\Livewire\Concerns;
 
 use App\Actions\Publicaciones\SavePublicationAction;
 use App\Exceptions\PublicationDataLossException;
+use App\Models\Institution;
 use App\Models\Publication;
 use App\Models\Researcher;
 use Illuminate\Support\Str;
@@ -34,24 +35,34 @@ trait EditsPublication
     public ?string $editorial = null;
     public ?int $book_type_id = null;
 
+    // Trabajo dirigido
+    /** @var list<string> */
+    public array $students = [''];
+    public ?int $institution_id = null;
+    public ?string $program = null;
+    public ?string $start_date = null;
+    public ?string $graduation_date = null;
+    public ?string $distinction = null;
+
+    /** Autores en orden de firma. En un trabajo dirigido, quienes lo dirigen, cada uno con su role. */
     public array $selectedAuthors = [];
 
     protected function fillPublication(Publication $publication): void
     {
-        $publication->loadMissing(['article.journal', 'book', 'researchers.researchGroup']);
+        $publication->loadMissing(['article.journal', 'book', 'supervisedWork', 'researchers.researchGroup']);
 
         $this->fill($publication->only(['title', 'publication_year', 'scope', 'country_publication', 'url']));
         $this->fillTypeData($publication);
 
         $this->selectedAuthors = $publication->authors
-            ->map(fn (Researcher $researcher) => $researcher->toOption())
+            ->map(fn (Researcher $researcher) => [...$researcher->toOption(), ...array_filter(['role' => $researcher->pivot->role])])
             ->all();
 
         // Los errores de lo que había antes en el formulario no son de esta publicación.
         $this->resetValidation();
     }
 
-    /** Lo que depende del tipo: revista, DOI, datos del libro y campos propios. */
+    /** Lo que depende del tipo: revista, DOI, datos del libro o del trabajo dirigido y campos propios. */
     protected function fillTypeData(Publication $publication): void
     {
         $this->clearTypeData();
@@ -65,6 +76,14 @@ trait EditsPublication
             $this->fill($book->only(['book_isbn', 'means_of_dissemination', 'editorial', 'book_type_id']));
         }
 
+        if ($work = $publication->supervisedWork) {
+            $this->fill([
+                ...$work->only(['students', 'institution_id', 'program', 'distinction']),
+                'start_date' => $work->start_date->toDateString(),
+                'graduation_date' => $work->graduation_date->toDateString(),
+            ]);
+        }
+
         $this->resetExtra($publication->extra_attributes ?? []);
     }
 
@@ -73,8 +92,13 @@ trait EditsPublication
         $this->reset([
             'journal_issn', 'journalSearch', 'journalResults', 'doi',
             'book_isbn', 'means_of_dissemination', 'editorial', 'book_type_id',
+            'students', 'institution_id', 'program', 'start_date', 'graduation_date', 'distinction',
         ]);
         $this->resetExtra();
+
+        if ($this->selectedDynamicType()?->isSupervisedWork()) {
+            $this->institution_id = Institution::where('institution_name', config('siproc.institucion'))->value('institution_id');
+        }
     }
 
     protected function clearPublication(): void
@@ -104,6 +128,7 @@ trait EditsPublication
                     'title', 'publication_year', 'scope', 'country_publication', 'url',
                     'journal_issn', 'doi',
                     'book_isbn', 'means_of_dissemination', 'editorial', 'book_type_id',
+                    'students', 'institution_id', 'program', 'start_date', 'graduation_date', 'distinction',
                     'extra', 'selectedAuthors',
                 ]),
                 'type_id' => $this->dynamicTypeId(),

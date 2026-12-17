@@ -36,13 +36,33 @@ class Publication extends Model
     }
 
     /**
-     * Los investigadores en el orden en que firman. Requiere cargar researchers.
+     * Los investigadores en el orden en que firman. En un trabajo dirigido son quienes lo dirigen, con su
+     * papel en pivot->role. Requiere cargar researchers.
      *
      * @return Collection<int, Researcher>
      */
     public function getAuthorsAttribute(): Collection
     {
         return $this->researchers->sortBy(fn (Researcher $author) => $author->pivot->author_order ?? PHP_INT_MAX)->values();
+    }
+
+    /**
+     * Nombres de quienes hicieron la obra: los estudiantes en un trabajo dirigido y los autores en lo demás.
+     * Requiere cargar supervisedWork y researchers.
+     *
+     * @return Collection<int, string>
+     */
+    public function getAuthorNamesAttribute(): Collection
+    {
+        return collect($this->supervisedWork?->students ?? $this->authors->pluck('full_name'))->filter()->values();
+    }
+
+    /** Quienes dirigen el trabajo: "Ana Díaz (Director), Luis Peña (Tutor)". Nulo si no es un trabajo dirigido. */
+    public function getDirectionAttribute(): ?string
+    {
+        return $this->supervisedWork
+            ? $this->authors->map(fn (Researcher $person) => $person->full_name.($person->pivot->role ? " ({$person->pivot->role})" : ''))->implode(', ')
+            : null;
     }
 
     /**
@@ -90,6 +110,11 @@ class Publication extends Model
         return $this->hasOne(Book::class, 'publication_id', 'publication_id');
     }
 
+    public function supervisedWork(): HasOne
+    {
+        return $this->hasOne(SupervisedWork::class, 'publication_id', 'publication_id');
+    }
+
     public function researcherPublications(): HasMany
     {
         return $this->hasMany(ResearcherPublication::class, 'publication_id', 'publication_id');
@@ -99,6 +124,6 @@ class Publication extends Model
     {
         return $this->belongsToMany(Researcher::class, 'researcher_publication', 'publication_id', 'researcher_id')
             ->using(ResearcherPublication::class)
-            ->withPivot('author_order');
+            ->withPivot('author_order', 'role');
     }
 }

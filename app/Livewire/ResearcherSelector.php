@@ -7,6 +7,7 @@ use App\Livewire\Forms\ResearcherForm;
 use App\Models\Institution;
 use App\Models\Researcher;
 use App\Models\ResearcherEvent;
+use App\Models\ResearcherPublication;
 use App\Models\ResearchGroup;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -18,9 +19,11 @@ use Livewire\Component;
  *
  *   <livewire:researcher-selector wire:model="selectedAuthors" />
  *   <livewire:researcher-selector wire:model="selectedSpeakers" :for-event="true" />
+ *   <livewire:researcher-selector wire:model="selectedAuthors" :directing="true" />
  *
  * En una publicación son autores y su orden es el de firma. En un evento son conferencistas, y cada
- * uno lleva su tipo de participación y el título de su ponencia.
+ * uno lleva su tipo de participación y el título de su ponencia. En un trabajo dirigido son quienes lo
+ * dirigen, y cada uno lleva su papel.
  */
 class ResearcherSelector extends Component
 {
@@ -30,6 +33,9 @@ class ResearcherSelector extends Component
 
     #[Locked]
     public bool $forEvent = false;
+
+    #[Locked]
+    public bool $directing = false;
 
     public string $search = '';
 
@@ -119,8 +125,37 @@ class ResearcherSelector extends Component
 
     private function option(Researcher $researcher): array
     {
-        return $this->forEvent
-            ? (new ResearcherEvent(['participation_type' => 'Ponente']))->setRelation('researcher', $researcher)->toOption()
-            : $researcher->toOption();
+        return match (true) {
+            $this->forEvent => (new ResearcherEvent(['participation_type' => 'Ponente']))->setRelation('researcher', $researcher)->toOption(),
+            // Lo usual es un director; quien se agrega después lo acompaña. Se puede cambiar.
+            $this->directing => [
+                ...$researcher->toOption(),
+                'role' => ResearcherPublication::ROLES[collect($this->selected)->contains('role', 'Director') ? 1 : 0],
+            ],
+            default => $researcher->toOption(),
+        };
+    }
+
+    /** @return array{title: string, help: string, empty: string} */
+    #[Computed]
+    public function texts(): array
+    {
+        return match (true) {
+            $this->forEvent => [
+                'title' => 'Conferencistas',
+                'help' => 'Busca por nombre o documento.',
+                'empty' => 'No has agregado conferencistas todavía.',
+            ],
+            $this->directing => [
+                'title' => 'Dirección del trabajo',
+                'help' => 'Busca por nombre o documento a quienes lo dirigieron y elige el papel de cada uno.',
+                'empty' => 'No has agregado a nadie todavía.',
+            ],
+            default => [
+                'title' => 'Autores',
+                'help' => 'Busca por nombre o documento. El orden de la lista es el de firma.',
+                'empty' => 'No has agregado autores todavía.',
+            ],
+        };
     }
 }

@@ -47,7 +47,7 @@
                 </div>
                 <div>
                     <x-input-label for="typology" :value="'Tipología del producto'" class="form-label" />
-                    <select id="typology" wire:model="typology" class="mt-2 block w-full field">
+                    <select id="typology" wire:model.live="typology" class="mt-2 block w-full field">
                         <option value="">Elige una tipología</option>
                         @foreach (\App\Support\Typology::cases() as $option)
                             <option value="{{ $option->value }}">{{ $option->label() }}</option>
@@ -56,6 +56,25 @@
                     <p class="mt-1 text-xs text-slate-500">El tipo aparecerá en el menú, dentro de esta tipología.</p>
                     <x-input-error :messages="$errors->get('typology')" class="mt-2" />
                 </div>
+                @if ($this->offersTemplates())
+                    <div class="md:col-span-2">
+                        <x-input-label for="template" :value="'Plantilla de Minciencias (opcional)'" class="form-label" />
+                        <select id="template" wire:model.live="template" class="mt-2 block w-full field md:max-w-md">
+                            <option value="">Sin plantilla: defino los campos a mano</option>
+                            @foreach (\App\Support\TypeTemplate::cases() as $option)
+                                <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">
+                            @if ($chosen = \App\Support\TypeTemplate::tryFrom($template))
+                                Campos: {{ implode(', ', array_column($chosen->fields(), 'label')) }}. Después puedes cambiarlos.
+                            @else
+                                Carga los campos que Minciencias pide para ese producto.
+                            @endif
+                        </p>
+                        <x-input-error :messages="$errors->get('template')" class="mt-2" />
+                    </div>
+                @endif
             </div>
         </div>
         @endif

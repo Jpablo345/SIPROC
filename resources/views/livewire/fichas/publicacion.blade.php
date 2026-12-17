@@ -2,6 +2,7 @@
     $p = $publication;
     $articulo = $p->article;
     $libro = $p->book;
+    $trabajo = $p->supervisedWork;
     $doi = $articulo?->doi;
     $doiUrl = $doi ? (str_starts_with($doi, 'http') ? $doi : 'https://doi.org/'.ltrim($doi, '/')) : null;
 @endphp
@@ -27,7 +28,7 @@
             </div>
             <h2 class="page-title mt-3 max-w-4xl leading-snug">{{ $p->title }}</h2>
             <p class="mt-2 text-sm text-slate-500 dark:text-gray-400">
-                {{ $autores->pluck('full_name')->implode(', ') ?: 'Sin autores registrados' }}
+                {{ $p->author_names->implode(', ') ?: 'Sin autores registrados' }}
             </p>
         </div>
 
@@ -51,8 +52,10 @@
                 <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
                     <div><dt class="form-label">Tipo</dt><dd class="mt-1">{{ $p->type?->type_name ?? '—' }}</dd></div>
                     <div><dt class="form-label">Año</dt><dd class="mt-1">{{ $p->publication_year ?? '—' }}</dd></div>
-                    <div><dt class="form-label">Ámbito</dt><dd class="mt-1">{{ $p->scope ?? '—' }}</dd></div>
-                    <div><dt class="form-label">País</dt><dd class="mt-1">{{ $p->country_publication ?? '—' }}</dd></div>
+                    @unless ($trabajo)
+                        <div><dt class="form-label">Ámbito</dt><dd class="mt-1">{{ $p->scope ?? '—' }}</dd></div>
+                        <div><dt class="form-label">País</dt><dd class="mt-1">{{ $p->country_publication ?? '—' }}</dd></div>
+                    @endunless
                     @if ($p->url)
                         <div class="sm:col-span-2"><dt class="form-label">Enlace</dt>
                             <dd class="mt-1"><a href="{{ $p->url }}" target="_blank" rel="noopener noreferrer" class="break-all text-siproc-red-dark underline dark:text-red-300">{{ $p->url }}</a></dd></div>
@@ -103,8 +106,26 @@
                 </section>
             @endif
 
+            {{-- Trabajo dirigido --}}
+            @if ($trabajo)
+                <section class="card">
+                    <h3 class="section-title">Trabajo dirigido</h3>
+                    <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                        <div class="sm:col-span-2"><dt class="form-label">{{ count($trabajo->students) === 1 ? 'Estudiante' : 'Estudiantes' }}</dt>
+                            <dd class="mt-1">{{ implode(', ', $trabajo->students) }}</dd></div>
+                        @foreach ($trabajo->details as $etiqueta => $valor)
+                            <div><dt class="form-label">{{ $etiqueta }}</dt><dd class="mt-1 break-words">{{ $valor ?? '—' }}</dd></div>
+                        @endforeach
+                        <div><dt class="form-label">Calidad según Minciencias</dt><dd class="mt-1">{{ $trabajo->quality }}</dd></div>
+                        @foreach ($p->extra_details as $detalle)
+                            <div><dt class="form-label">{{ $detalle['label'] }}</dt><dd class="mt-1 break-words">{{ $detalle['value'] }}</dd></div>
+                        @endforeach
+                    </dl>
+                </section>
+            @endif
+
             {{-- Campos del tipo configurable --}}
-            @if (! $articulo && ! $libro && $p->extra_details !== [])
+            @if (! $articulo && ! $libro && ! $trabajo && $p->extra_details !== [])
                 <section class="card">
                     <h3 class="section-title">Campos de {{ $p->type?->type_name }}</h3>
                     <dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -119,9 +140,9 @@
         <div class="space-y-6">
             {{-- Autores --}}
             <section class="card">
-                <h3 class="section-title">Autores</h3>
+                <h3 class="section-title">{{ $trabajo ? 'Dirección' : 'Autores' }}</h3>
                 @if ($autores->isEmpty())
-                    <x-empty-state icon="users" message="Esta publicación no tiene autores registrados." class="py-6" />
+                    <x-empty-state icon="users" :message="$trabajo ? 'Este trabajo no tiene director registrado.' : 'Esta publicación no tiene autores registrados.'" class="py-6" />
                 @else
                     <ol class="mt-4 space-y-3">
                         @foreach ($autores as $autor)
@@ -130,7 +151,7 @@
                                 <div class="min-w-0">
                                     <a href="{{ route('investigadores.show', $autor->researcher_id) }}" wire:navigate
                                         class="block truncate font-semibold hover:text-siproc-red-dark dark:hover:text-red-300">{{ $autor->full_name }}</a>
-                                    <p class="truncate text-xs text-slate-500 dark:text-gray-400">{{ collect([$autor->researchGroup?->group_name ?? 'Sin grupo', $autor->affiliation])->filter()->implode(' · ') }}</p>
+                                    <p class="truncate text-xs text-slate-500 dark:text-gray-400">{{ collect([$autor->pivot->role, $autor->researchGroup?->group_name ?? 'Sin grupo', $autor->affiliation])->filter()->implode(' · ') }}</p>
                                 </div>
                             </li>
                         @endforeach

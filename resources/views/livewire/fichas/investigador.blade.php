@@ -72,6 +72,11 @@
                                             {{ $p->article->journal->journal_name }} <x-quartile-badge :category="$p->article->journal->category" />
                                         </p>
                                     @endif
+                                    @if ($p->supervisedWork)
+                                        <p class="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
+                                            {{ $p->pivot->role ?? 'Dirección' }} de {{ implode(', ', $p->supervisedWork->students) }}
+                                        </p>
+                                    @endif
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">
                                     <x-type-badge :name="$p->type?->type_name" />

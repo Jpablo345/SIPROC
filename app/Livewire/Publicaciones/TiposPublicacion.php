@@ -3,8 +3,10 @@
 namespace App\Livewire\Publicaciones;
 
 use App\Models\PublicationType;
+use App\Support\TypeTemplate;
 use App\Support\Typology;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
@@ -19,6 +21,31 @@ class TiposPublicacion extends Component
     public string $type_name = '';
     public string $typology = '';
 
+    /** Plantilla con los campos de Minciencias. Solo al crear un tipo de su tipología. */
+    public string $template = '';
+
+    public function updatedTypology(): void
+    {
+        if (! $this->offersTemplates()) {
+            $this->template = '';
+        }
+    }
+
+    /** Propone el nombre, sin pisar el que la persona ya escribió. */
+    public function updatedTemplate(): void
+    {
+        $suggested = array_map(fn (TypeTemplate $template) => $template->label(), TypeTemplate::cases());
+
+        if (in_array(trim($this->type_name), ['', ...$suggested], true)) {
+            $this->type_name = TypeTemplate::tryFrom($this->template)?->label() ?? '';
+        }
+    }
+
+    public function offersTemplates(): bool
+    {
+        return ! $this->editingId && $this->typology === TypeTemplate::TYPOLOGY->value;
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -32,6 +59,7 @@ class TiposPublicacion extends Component
         $this->editingId = $type->type_id;
         $this->type_name = $type->type_name;
         $this->typology = $type->typology?->value ?? '';
+        $this->template = '';
         $this->resetValidation();
     }
 
@@ -49,14 +77,21 @@ class TiposPublicacion extends Component
         $this->validate([
             'type_name' => ['required', 'string', 'max:60', $this->uniqueNameRule()],
             'typology' => ['required', Rule::enum(Typology::class)],
+            'template' => ['nullable', Rule::enum(TypeTemplate::class)],
         ], [
             'type_name.required' => 'Completa el nombre del tipo.',
             'type_name.max' => 'El nombre no puede superar 60 caracteres.',
             'typology.required' => 'Elige la tipología del producto.',
             'typology' => 'Elige una tipología de la lista.',
+            'template' => 'Elige una plantilla de la lista.',
         ]);
 
-        $type->fill(['type_name' => $this->type_name, 'typology' => $this->typology])->save();
+        $fields = $this->offersTemplates() ? TypeTemplate::tryFrom($this->template)?->fields() ?? [] : [];
+
+        DB::transaction(function () use ($type, $fields): void {
+            $type->fill(['type_name' => $this->type_name, 'typology' => $this->typology])->save();
+            $type->fields()->createMany($fields);
+        });
 
         if ($this->editingId) {
             session()->flash('status', 'Tipo actualizado.');
@@ -64,7 +99,9 @@ class TiposPublicacion extends Component
             return $this->reloadPage();
         }
 
-        session()->flash('status', 'Tipo creado. Ahora define los campos que pedirá su formulario.');
+        session()->flash('status', $fields === []
+            ? 'Tipo creado. Ahora define los campos que pedirá su formulario.'
+            : 'Tipo creado con los campos de la plantilla. Puedes ajustarlos.');
 
         // Al crear un tipo se pasa directo a configurar sus campos.
         return $this->redirectRoute('publicaciones.tipos.campos', ['type' => $type->type_id], navigate: true);
@@ -143,6 +180,7 @@ class TiposPublicacion extends Component
         $this->editingId = null;
         $this->type_name = '';
         $this->typology = '';
+        $this->template = '';
         $this->resetValidation();
     }
 }

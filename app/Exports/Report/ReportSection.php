@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
  * Las publicaciones de un mismo tipo y los datos que se reportan de ellas.
  * Aquí se decide qué columnas hay y de dónde sale cada valor; el Excel y el PDF solo les dan forma.
  *
- * Los autores van entre $before y $after, con su grupo y su filiación (ver authors()).
+ * Las personas van entre $before y $after, con su grupo y su filiación (ver authors()).
  */
 final readonly class ReportSection
 {
@@ -23,6 +23,7 @@ final readonly class ReportSection
      * @param  list<ReportColumn>  $after
      * @param  array{authors: int, groups: int, details: int|null}  $pdfWidths  Con details, los campos del tipo van en su
      *                                                                         propia columna del PDF; sin él, debajo del título.
+     * @param  string  $people  Cómo se llama a los investigadores de estas publicaciones.
      */
     private function __construct(
         public string $title,
@@ -32,6 +33,7 @@ final readonly class ReportSection
         public array $before,
         public array $after,
         public array $pdfWidths,
+        public string $people = 'Autores',
     ) {}
 
     /** @param  Collection<int, Publication>  $publications */
@@ -81,7 +83,39 @@ final readonly class ReportSection
     }
 
     /**
-     * Publicaciones de un tipo creado por los usuarios (Tesis, Patente...).
+     * Tesis y trabajos de grado. Sus investigadores son quienes los dirigen.
+     *
+     * @param  Collection<int, Publication>  $publications
+     */
+    public static function supervisedWorks(Collection $publications): self
+    {
+        $detail = fn (string $label) => fn (Publication $p) => $p->supervisedWork->details[$label];
+
+        return new self(
+            title: 'Trabajos Dirigidos',
+            name: 'Trabajos dirigidos',
+            unit: ['trabajo', 'trabajos'],
+            publications: $publications,
+            before: [
+                new ReportColumn('TÍTULO', fn (Publication $p) => $p->title, 45, 15),
+                new ReportColumn('TIPO', fn (Publication $p) => $p->type?->type_name, 22, 8),
+                new ReportColumn('ESTUDIANTES', fn (Publication $p) => implode(', ', $p->supervisedWork->students), 35, 11),
+                new ReportColumn('PROGRAMA ACADÉMICO', $detail('Programa académico'), 28, 9),
+                new ReportColumn('INSTITUCIÓN', $detail('Institución'), 28, 9),
+                new ReportColumn('INICIO DE LA DIRECCIÓN', $detail('Inicio de la dirección'), 14, 7),
+                new ReportColumn('FECHA DE GRADO', $detail('Fecha de grado'), 14, 7),
+                new ReportColumn('DISTINCIÓN', $detail('Distinción'), 18, 7),
+                new ReportColumn('CALIDAD', fn (Publication $p) => $p->supervisedWork->quality, 10, 5),
+                ...self::fields($publications),
+            ],
+            after: [self::link()],
+            pdfWidths: ['authors' => 11, 'groups' => 8, 'details' => null],
+            people: 'Directores',
+        );
+    }
+
+    /**
+     * Publicaciones de un tipo creado por los usuarios (Software, Patente...).
      *
      * @param  Collection<int, Publication>  $publications  Todas del mismo tipo.
      */
@@ -104,9 +138,9 @@ final readonly class ReportSection
     }
 
     /**
-     * Autores en orden, cada uno con su grupo y su filiación.
+     * Las personas en orden, cada una con su grupo, su filiación y su papel si dirige un trabajo.
      *
-     * @return Collection<int, array{name: ?string, group: ?string, affiliation: ?string}>
+     * @return Collection<int, array{name: ?string, group: ?string, affiliation: ?string, role: ?string}>
      */
     public function authors(Publication $publication): Collection
     {
@@ -114,6 +148,7 @@ final readonly class ReportSection
             'name' => $author->full_name ?: null,
             'group' => $author->researchGroup?->group_name,
             'affiliation' => $author->affiliation,
+            'role' => $author->pivot->role,
         ]);
     }
 
@@ -122,8 +157,13 @@ final readonly class ReportSection
     {
         return [
             new ReportColumn('PAÍS', fn (Publication $p) => $p->country_publication, 15, 7),
-            new ReportColumn('ENLACE', fn (Publication $p) => $p->url, 35),
+            self::link(),
         ];
+    }
+
+    private static function link(): ReportColumn
+    {
+        return new ReportColumn('ENLACE', fn (Publication $p) => $p->url, 35);
     }
 
     /**
