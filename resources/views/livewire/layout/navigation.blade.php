@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use App\Models\PublicationType;
 use Livewire\Volt\Component;
 
 new class extends Component {
@@ -14,6 +15,19 @@ new class extends Component {
         // Carga completa (no navigate): borra de la memoria de Livewire las páginas internas ya visitadas,
         // para que la flecha de atrás no las muestre después de cerrar sesión.
         $this->redirect('/', navigate: false);
+    }
+
+    /** Tipos que el menú muestra dentro de su tipología. Artículo y Libro tienen su propio enlace fijo. */
+    public function with(): array
+    {
+        return [
+            'types' => PublicationType::query()
+                ->whereNotNull('typology')
+                ->orderBy('type_name')
+                ->get(['type_id', 'type_name', 'typology'])
+                ->reject(fn (PublicationType $type) => $type->isArticle() || $type->isBook())
+                ->groupBy(fn (PublicationType $type) => $type->typology->value),
+        ];
     }
 }; ?>
 
@@ -46,12 +60,12 @@ new class extends Component {
         <div class="absolute inset-0 bg-black/40" @click="open = false"></div>
         <div class="relative h-full w-72" x-show="open" x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0">
-            <x-sidebar-menu mobile />
+            <x-sidebar-menu :types="$types" mobile />
         </div>
     </div>
 
     {{-- Barra lateral en escritorio --}}
     <aside class="hidden h-screen w-72 lg:sticky lg:top-0 lg:flex lg:shrink-0 lg:flex-col">
-        <x-sidebar-menu />
+        <x-sidebar-menu :types="$types" />
     </aside>
 </div>

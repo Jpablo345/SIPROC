@@ -77,6 +77,7 @@ class Dashboard extends Component
             'tablaGrupos' => $this->tablaGrupos($grupos),
             'graficaAnios' => $this->graficaAnios(),
             'cuartiles' => $this->cuartiles(),
+            'tipologias' => $this->tipologias(),
             'registrosDelMes' => $this->registrosDelMes(),
             'anios' => $this->aniosDisponibles(),
         ]);
@@ -86,7 +87,6 @@ class Dashboard extends Component
         return view('livewire.dashboard', [
             ...$datos,
             'alcance' => $this->alcance($grupos),
-            'tipos' => collect($this->productionByType)->where('count', '>', 0)->values(),
             'grupos' => $grupos,
         ])->layout('layouts.app');
     }
@@ -371,6 +371,20 @@ class Dashboard extends Component
                 'backgroundColorDark' => $color(self::ROJO_OSCURO_EN_OSCURO, self::ROJO_EN_OSCURO),
             ]],
         ];
+    }
+
+    /** Productos por tipología, con el ancho de su barra respecto a la más larga. */
+    private function tipologias(): Collection
+    {
+        $tipologias = $this->produccion()->byTypology();
+        $mayor = $tipologias->max('count');
+
+        return $tipologias->map(fn (array $t) => [
+            'nombre' => $t['name'],
+            'total' => $t['count'],
+            'ancho' => $mayor ? round($t['count'] * 100 / $mayor, 1) : 0,
+            'tipos' => collect($t['types'])->map(fn (int $total, string $tipo) => "$tipo: $total")->implode(' · '),
+        ]);
     }
 
     /** Artículos por cuartil de la revista (Q1 a Q4 y sin categoría). */

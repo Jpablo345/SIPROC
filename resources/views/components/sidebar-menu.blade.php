@@ -1,6 +1,34 @@
-@props(['mobile' => false])
+{{-- types: tipos de publicación agrupados por el valor de su tipología --}}
+@props(['types', 'mobile' => false])
 
 @php
+    use App\Support\Typology;
+
+    // Cada tipología es un desplegable: primero sus enlaces fijos y luego los tipos que le pertenecen.
+    $fixed = [
+        Typology::Generacion->value => [
+            ['label' => 'Artículos científicos', 'route' => 'tipologia.generacion.articulos'],
+            ['label' => 'Libros de investigación', 'route' => 'tipologia.generacion.libros'],
+        ],
+        Typology::Divulgacion->value => [
+            ['label' => 'Eventos', 'route' => 'tipologia.divulgacion'],
+        ],
+    ];
+
+    $typologies = array_map(fn (Typology $typology) => [
+        'label' => $typology->label(),
+        'icon' => $typology->icon(),
+        'group' => $typology->value,
+        'children' => [
+            ...$fixed[$typology->value] ?? [],
+            ...($types[$typology->value] ?? collect())->map(fn ($type) => [
+                'label' => $type->type_name,
+                'route' => 'tipologia.tipo',
+                'params' => ['type' => $type->type_id],
+            ]),
+        ],
+    ], Typology::cases());
+
     // Menú lateral. Se usa igual en escritorio y en el cajón móvil, así que un enlace nuevo se agrega solo aquí.
     // "active" acepta los patrones de request()->routeIs(); si se omite, se usa la ruta del enlace.
     $sections = [
@@ -18,23 +46,7 @@
         [
             'title' => 'Tipología del producto',
             'collapsible' => 'tipologia',
-            'items' => [
-                [
-                    'label' => 'Generación de nuevo conocimiento',
-                    'icon' => 'light-bulb',
-                    'group' => 'generacion',
-                    'children' => [
-                        ['label' => 'Artículos científicos', 'route' => 'tipologia.generacion.articulos'],
-                        ['label' => 'Libros de investigación', 'route' => 'tipologia.generacion.libros'],
-                        ['label' => 'Capítulos de libro', 'route' => 'tipologia.generacion.capitulos'],
-                        ['label' => 'Trabajos en eventos', 'route' => 'tipologia.generacion.trabajos'],
-                    ],
-                ],
-                ['label' => 'Desarrollo tecnológico e innovación', 'route' => 'tipologia.desarrollo', 'icon' => 'cpu-chip'],
-                ['label' => 'Apropiación social del conocimiento', 'route' => 'tipologia.apropiacion', 'icon' => 'user-group'],
-                ['label' => 'Divulgación pública de la ciencia', 'route' => 'tipologia.divulgacion', 'icon' => 'megaphone'],
-                ['label' => 'Formación de recurso humano', 'route' => 'tipologia.formacion', 'icon' => 'academic-cap'],
-            ],
+            'items' => $typologies,
         ],
         [
             'title' => 'Estructura',
@@ -61,7 +73,15 @@
         ->filter(fn (array $section) => $section['items'] !== [])
         ->all();
 
-    $isActive = fn (array $item) => request()->routeIs(...(array) ($item['active'] ?? $item['route']));
+    $isActive = fn (array $item) => request()->routeIs(...(array) ($item['active'] ?? $item['route']))
+        && collect($item['params'] ?? [])->every(fn ($value, string $name) => (string) request()->route($name) === (string) $value);
+
+    // Cada desplegable recuerda si quedó abierto. El de la página actual siempre se abre.
+    $openGroups = collect($typologies)
+        ->map(fn (array $item) => "{$item['group']}: \$persist(".($item['group'] === Typology::Generacion->value ? 'true' : 'false').").as('siproc-nav-{$item['group']}')")
+        ->prepend("tipologia: \$persist(true).as('siproc-nav-tipologia')")
+        ->implode(', ');
+    $currentGroup = collect($typologies)->first(fn (array $item) => collect($item['children'])->contains($isActive))['group'] ?? null;
 
     // Dos estilos según config('siproc.menu'). Manual UFPSO: logo a color sobre fondo claro y
     // logo blanco (una tinta, public/img/logoufps-blanco.png) sobre fondos oscuros.
@@ -139,7 +159,15 @@
 
     {{-- Enlaces --}}
     <nav class="scroll-sutil flex-1 space-y-6 overflow-y-auto px-3 pb-6 {{ $estilo['scroll'] }}" aria-label="Menú principal"
-        x-data="{ tipologia: $persist(true).as('siproc-nav-tipologia'), generacion: $persist(true).as('siproc-nav-generacion') }">
+        x-data="{ {{ $openGroups }} }"
+        @if ($currentGroup)
+            {{-- Abre la tipología de la página actual y deja su enlace a la vista --}}
+            x-init="tipologia = true; {{ $currentGroup }} = true;
+                setTimeout(() => {
+                    const actual = $el.querySelector('[aria-current=page]');
+                    $el.scrollTop += actual.getBoundingClientRect().top - $el.getBoundingClientRect().top - $el.clientHeight / 2;
+                }, 300)"
+        @endif>
         @foreach ($sections as $section)
             <div>
                 @if (isset($section['collapsible']))
@@ -159,7 +187,7 @@
                     @foreach ($section['items'] as $item)
                         <li>
                             @isset($item['children'])
-                                @php $groupActive = collect($item['children'])->contains(fn ($child) => $isActive($child)); @endphp
+                                @php $groupActive = $item['group'] === $currentGroup; @endphp
                                 <button type="button" @click="{{ $item['group'] }} = ! {{ $item['group'] }}"
                                     :aria-expanded="{{ $item['group'] }}"
                                     class="{{ $link }} w-full text-left {{ $groupActive ? $estilo['grupoActivo'] : $estilo['inactivo'] }}">
@@ -169,15 +197,17 @@
                                         x-bind:class="{{ $item['group'] }} ? 'rotate-180' : ''" />
                                 </button>
                                 <ul class="mt-1 space-y-0.5" x-show="{{ $item['group'] }}" x-collapse>
-                                    @foreach ($item['children'] as $child)
+                                    @forelse ($item['children'] as $child)
                                         <li>
-                                            <a href="{{ route($child['route']) }}" wire:navigate
+                                            <a href="{{ route($child['route'], $child['params'] ?? []) }}" wire:navigate
                                                 @if ($isActive($child)) aria-current="page" @endif
                                                 class="{{ $subLink }} {{ $isActive($child) ? $estilo['activo'] : $estilo['inactivo'] }}">
                                                 {{ $child['label'] }}
                                             </a>
                                         </li>
-                                    @endforeach
+                                    @empty
+                                        <li class="py-1.5 pl-11 pr-3 text-[13px] {{ $estilo['tenue'] }}">Sin tipos todavía</li>
+                                    @endforelse
                                 </ul>
                             @else
                                 <a href="{{ route($item['route']) }}" wire:navigate

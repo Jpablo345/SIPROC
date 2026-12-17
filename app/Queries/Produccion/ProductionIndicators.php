@@ -7,6 +7,7 @@ use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\Researcher;
 use App\Support\Quartile;
+use App\Support\Typology;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +97,7 @@ class ProductionIndicators
     /**
      * Productos por tipo, de mayor a menor. Incluye los tipos sin publicaciones.
      *
-     * @return Collection<int, array{name: string, count: int, is_system: bool}>
+     * @return Collection<int, array{name: string, typology: ?string, count: int, is_system: bool}>
      */
     public function byType(): Collection
     {
@@ -107,9 +108,36 @@ class ProductionIndicators
             ->get()
             ->map(fn (PublicationType $type) => [
                 'name' => $type->type_name,
+                'typology' => $type->typology?->value,
                 'count' => $type->publications_count,
                 'is_system' => $type->is_system,
             ]);
+    }
+
+    /**
+     * Productos por tipología, en el orden del menú y con los tipos que suman en cada una. La suma es el
+     * total de productos: los que no tienen tipo o tipología van al final, si los hay.
+     *
+     * @return Collection<int, array{name: string, count: int, types: array<string, int>}>
+     */
+    public function byTypology(): Collection
+    {
+        $types = $this->byType()->where('count', '>', 0)->groupBy(fn (array $type) => $type['typology'] ?? Typology::NONE);
+        $row = fn (string $name, Collection $types) => [
+            'name' => $name,
+            'count' => $types->sum('count'),
+            'types' => $types->pluck('count', 'name')->all(),
+        ];
+
+        $pending = $types->get(Typology::NONE, collect());
+
+        if ($withoutType = $this->publications()->whereNull('type_id')->count()) {
+            $pending = $pending->concat([['name' => 'Sin tipo', 'count' => $withoutType]]);
+        }
+
+        return collect(Typology::cases())
+            ->map(fn (Typology $typology) => $row($typology->label(), $types->get($typology->value, collect())))
+            ->when($pending->isNotEmpty(), fn (Collection $rows) => $rows->push($row(Typology::NONE, $pending)));
     }
 
     /**

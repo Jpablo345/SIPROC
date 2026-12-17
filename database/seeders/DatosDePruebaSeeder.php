@@ -204,9 +204,9 @@ class DatosDePruebaSeeder extends Seeder
         };
 
         $articulo = $buscar(['articulo', 'articulos', 'articulo cientifico'])
-            ?? $this->buscarOCrear('publication_type', 'type_id', ['type_name' => 'Artículo'], []);
+            ?? $this->buscarOCrear('publication_type', 'type_id', ['type_name' => 'Artículo'], ['typology' => 'generacion']);
         $libro = $buscar(['libro', 'libros'])
-            ?? $this->buscarOCrear('publication_type', 'type_id', ['type_name' => 'Libro'], []);
+            ?? $this->buscarOCrear('publication_type', 'type_id', ['type_name' => 'Libro'], ['typology' => 'generacion']);
 
         return ['articulo' => $articulo, 'libro' => $libro, 'tesis' => $buscar(['tesis'])];
     }

@@ -211,7 +211,7 @@
             @endif
         </section>
 
-        {{-- Producción por año, cuartiles y tipos --}}
+        {{-- Producción por año y cuartiles --}}
         <section class="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div class="card xl:col-span-2">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -262,19 +262,34 @@
                     <x-empty-state icon="newspaper" class="py-6"
                         :message="$alcance ? 'No hay artículos para '.$alcance.'.' : 'Todavía no hay artículos registrados.'" />
                 @endif
-
-                @if ($tipos->isNotEmpty())
-                    <h3 class="mt-6 text-sm font-semibold text-siproc-ink dark:text-white">Por tipo de producto</h3>
-                    <ul class="mt-2 space-y-1.5 text-sm">
-                        @foreach ($tipos as $tipo)
-                            <li class="flex justify-between gap-3 text-slate-700 dark:text-gray-300">
-                                <span class="truncate">{{ $tipo['name'] }}</span>
-                                <b class="tabular-nums">{{ $tipo['count'] }}</b>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
             </div>
+        </section>
+
+        {{-- Producción por tipología, con los tipos que suman en cada una --}}
+        <section class="card" aria-labelledby="titulo-tipologias">
+            <h2 id="titulo-tipologias" class="section-title">Producción por tipología</h2>
+            @if ($tipologias->sum('total') > 0)
+                <p class="mt-1 text-sm text-slate-600 dark:text-gray-400">Según la tipología de Minciencias de cada tipo de publicación.</p>
+                <ul class="mt-4 space-y-4 text-sm">
+                    @foreach ($tipologias as $t)
+                        <li>
+                            <div class="flex items-baseline justify-between gap-3 text-slate-700 dark:text-gray-300">
+                                <span>{{ $t['nombre'] }}</span>
+                                <b class="tabular-nums">{{ $t['total'] }}</b>
+                            </div>
+                            <div class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
+                                <div class="h-full rounded-full bg-siproc-red-dark dark:bg-red-400" style="width: {{ $t['ancho'] }}%"></div>
+                            </div>
+                            @if ($t['tipos'] !== '')
+                                <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">{{ $t['tipos'] }}</p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <x-empty-state icon="chart-bar" class="py-6"
+                    :message="$alcance ? 'No hay productos para '.$alcance.'.' : 'Todavía no hay productos registrados.'" />
+            @endif
         </section>
 
         {{-- Registros de este mes, por persona --}}

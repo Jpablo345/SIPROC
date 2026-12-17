@@ -40,6 +40,7 @@ class DynamicPublicationTypesTest extends TestCase
     {
         Livewire::test(TiposPublicacion::class)
             ->set('type_name', 'Software registrado')
+            ->set('typology', 'desarrollo')
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('publicaciones.tipos.campos', PublicationType::where('type_name', 'Software registrado')->value('type_id')));

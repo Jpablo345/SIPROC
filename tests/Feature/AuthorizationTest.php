@@ -49,7 +49,6 @@ class AuthorizationTest extends TestCase
             '/tipologia/generacion/articulos-cientificos',
             '/tipologia/generacion/libros-investigacion',
             '/tipologia/divulgacion-publica',
-            '/tipologia/desarrollo-tecnologico',
         ] as $url) {
             $this->actingAs($user)->get($url)->assertOk();
         }
@@ -60,7 +59,10 @@ class AuthorizationTest extends TestCase
         $user = User::factory()->withRole('Estudiante')->create();
 
         $this->get('/send-email')->assertNotFound();
-        $this->actingAs($user)->get('/tipologia/generacion/eventos')->assertNotFound();
+
+        foreach (['generacion/eventos', 'generacion/capitulos-libro', 'generacion/trabajos-eventos', 'desarrollo-tecnologico'] as $page) {
+            $this->actingAs($user)->get("/tipologia/{$page}")->assertNotFound();
+        }
     }
 
     public function test_old_other_publications_page_redirects_to_the_general_list(): void

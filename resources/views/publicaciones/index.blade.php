@@ -1,8 +1,8 @@
 <div>
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <p class="page-eyebrow">Publicaciones</p>
-            <h2 class="page-title">Registro general</h2>
+            <p class="page-eyebrow">{{ $this->pageType ? ($this->pageType->typology?->label() ?? \App\Support\Typology::NONE) : 'Publicaciones' }}</p>
+            <h2 class="page-title">{{ $this->pageType?->type_name ?? 'Registro general' }}</h2>
         </div>
 
         <div class="flex items-center gap-2">
@@ -61,7 +61,7 @@
                     </button>
                 </div>
                 <div class="flex-1 overflow-y-auto p-6">
-                    <livewire:publicaciones.formulario-publicacion :publication-id="$editingId" :key="'publication-form-' . ($editingId ?? 'nuevo')" />
+                    <livewire:publicaciones.formulario-publicacion :publication-id="$editingId" :type-id="$typeId" :key="'publication-form-' . ($editingId ?? 'nuevo')" />
                 </div>
             </div>
         </div>
@@ -87,7 +87,7 @@
             </div>
 
             {{-- Filtros --}}
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $typeId ? 'xl:grid-cols-5' : 'xl:grid-cols-4' }}">
                 <div class="relative sm:col-span-2">
                     <label for="filter-search" class="sr-only">Buscar</label>
                     <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,13 +97,15 @@
                         placeholder="Buscar por título, autor, tipo o año" class="w-full pl-10" />
                 </div>
 
+                @unless ($typeId)
                 <div>
-                    <label for="filter-year" class="sr-only">Año</label>
-                    <select id="filter-year" wire:model.live="filterYear" class="field w-full cursor-pointer text-sm">
-                        <option value="">Todos los años</option>
-                        @foreach ($this->years as $year)
-                            <option value="{{ $year }}">{{ $year }}</option>
+                    <label for="filter-typology" class="sr-only">Tipología</label>
+                    <select id="filter-typology" wire:model.live="filterTypology" class="field w-full cursor-pointer text-sm">
+                        <option value="">Todas las tipologías</option>
+                        @foreach (\App\Support\Typology::cases() as $typology)
+                            <option value="{{ $typology->value }}">{{ $typology->label() }}</option>
                         @endforeach
+                        <option value="{{ \App\Support\Typology::NONE }}">{{ \App\Support\Typology::NONE }}</option>
                     </select>
                 </div>
 
@@ -113,6 +115,17 @@
                         <option value="">Todos los tipos</option>
                         @foreach ($this->types as $type)
                             <option value="{{ $type->type_id }}">{{ $type->type_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endunless
+
+                <div>
+                    <label for="filter-year" class="sr-only">Año</label>
+                    <select id="filter-year" wire:model.live="filterYear" class="field w-full cursor-pointer text-sm">
+                        <option value="">Todos los años</option>
+                        @foreach ($this->years as $year)
+                            <option value="{{ $year }}">{{ $year }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -127,7 +140,7 @@
                     </select>
                 </div>
 
-                <div class="relative">
+                <div class="relative sm:col-span-2 {{ $typeId ? 'xl:col-span-1' : '' }}">
                     <label for="filter-author" class="sr-only">Autor</label>
                     <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -147,6 +160,9 @@
                     @if ($filterYear)
                         <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Año: {{ $filterYear }}</span>
                     @endif
+                    @if ($filterTypology)
+                        <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Tipología: {{ \App\Support\Typology::tryFrom($filterTypology)?->label() ?? $filterTypology }}</span>
+                    @endif
                     @if ($filterType)
                         @php $typeName = $this->types->firstWhere('type_id', (int) $filterType)?->type_name ?? $filterType; @endphp
                         <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Tipo: {{ $typeName }}</span>
@@ -164,7 +180,7 @@
 
         {{-- Tabla: columnas principales a la vista y el resto en "Detalles" --}}
         <div class="mt-6 table-wrap" wire:loading.delay.class="opacity-50"
-            wire:target="search,filterYear,filterType,filterGroup,filterAuthor,clearFilters,gotoPage,setPage,nextPage,previousPage,eliminar">
+            wire:target="search,filterYear,filterTypology,filterType,filterGroup,filterAuthor,clearFilters,gotoPage,setPage,nextPage,previousPage,eliminar">
             <table class="data-table">
                 <thead class="table-head">
                     <tr>

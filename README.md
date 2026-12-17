@@ -126,6 +126,14 @@ No se puede eliminar a una persona que aparece en publicaciones o eventos; el av
 
 Los eventos se registran en "Divulgación pública de la ciencia". Cada persona tiene su tipo de participación (Ponente, Asistente u Organizador) y, si es ponente, puede llevar el título de su ponencia. Editar un evento conserva las participaciones que no se tocan. El título se ve en la ficha del investigador.
 
+## Tipologías
+
+Cada tipo de publicación pertenece a una de las cinco tipologías del producto de Minciencias, que se elige al crearlo en `/publicaciones/tipos`. La lista es fija y está en `App\Support\Typology`; la base de datos la comprueba con un CHECK. Artículo y Libro siempre son de Generación de nuevo conocimiento.
+
+- El menú muestra cada tipo dentro de su tipología. Su página, `/tipologia/tipos/{id}`, es el registro general con un solo tipo: tiene los mismos filtros, formulario y reportes.
+- El registro general se puede filtrar por tipología y el panel muestra cuántos productos hay en cada una.
+- Los tipos que ya existían antes de este cambio quedan "Sin tipología" y no salen en el menú hasta que alguien los edite y elija una.
+
 ## Campos de los tipos de publicación
 
 Cada tipo define los campos de su formulario en `/publicaciones/tipos`. Docentes y administradores crean tipos; un docente solo configura los suyos. Artículo y Libro son tipos del sistema: su nombre y sus campos de base (revista, DOI, ISBN, editorial...) no cambian, y solo el Administrador les agrega o quita campos adicionales. Vienen con "Indexación" en Artículo y "E-ISBN" en Libro.
