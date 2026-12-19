@@ -111,6 +111,15 @@ Solo el rol Administrador ve la sección "Administración" del menú.
 - Los movimientos anteriores al 15 de diciembre de 2026 tienen menos detalle: entonces solo se guardaban el título, el año y los campos del tipo.
 - Para dar el rol Administrador a una cuenta que ya existe: `php artisan siproc:crear-admin --existente`.
 
+### Cambiar la auditoría
+
+Las funciones y los triggers que llenan las tablas `audi_*` están en `database/sql/auditoria`, un archivo por pestaña de la pantalla de Auditoría. Esa es la única versión vigente. Las migraciones crearon versiones anteriores, pero `php artisan migrate` aplica los cuatro archivos al terminar, aunque no haya migraciones pendientes. Lo hace `App\Listeners\ApplyAuditSql`.
+
+- Para cambiar lo que se audita se edita el archivo de la pestaña y se corre `php artisan migrate`. No hace falta una migración nueva.
+- Las tablas `audi_*` sí cambian con migraciones, como cualquier tabla.
+- Un dato nuevo en el SQL necesita su etiqueta en la clase de la pestaña, en `app/Support/Audit`. Si falta, `AuditLabelsTest` falla y dice cuál es.
+- `php artisan migrate:rollback` no devuelve las funciones a una versión anterior. Para volver atrás se recupera el archivo con git y se corre `migrate`.
+
 ## Registro de publicaciones
 
 Una publicación se registra desde tres formularios: Registro general, Artículos científicos y Libros de investigación. Los tres usan las mismas reglas, que están en `App\Actions\Publicaciones\SavePublicationAction`: recibe lo que escribió la persona, lo limpia, lo valida según el tipo y lo guarda. Para agregar o cambiar una regla se toca solo esa clase. Los datos del formulario y su carga están en el trait `App\Livewire\Concerns\EditsPublication`.
