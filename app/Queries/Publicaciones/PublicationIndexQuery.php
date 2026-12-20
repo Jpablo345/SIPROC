@@ -22,6 +22,8 @@ class PublicationIndexQuery
         $type = trim($filters['type'] ?? '');
         $group = trim($filters['group'] ?? '');
         $author = trim($filters['author'] ?? '');
+        $scope = trim($filters['scope'] ?? '');
+        $institution = trim($filters['institution'] ?? '');
 
         return Publication::query()
             ->with([
@@ -44,6 +46,9 @@ class PublicationIndexQuery
                     $groupQuery->where('cod_minciencias', $group);
                 });
             })
+            ->when($scope !== '', fn (Builder $query) => $query->where('scope', $scope))
+            ->when(ctype_digit($institution), fn (Builder $query) => $query
+                ->whereHas('researchers', fn (Builder $authors) => $authors->affiliatedWith((int) $institution)))
             ->when($author !== '', fn (Builder $query) => $query->where(fn (Builder $person) => $person
                 ->whereHas('researchers', fn (Builder $authors) => $authors->named($author))
                 ->orWhereHas('supervisedWork', fn (Builder $work) => $work->byStudent($author))))

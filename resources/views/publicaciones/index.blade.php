@@ -87,7 +87,7 @@
             </div>
 
             {{-- Filtros --}}
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $typeId ? 'xl:grid-cols-5' : 'xl:grid-cols-4' }}">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $typeId ? 'xl:grid-cols-4' : 'xl:grid-cols-5' }}">
                 <div class="relative sm:col-span-2">
                     <label for="filter-search" class="sr-only">Buscar</label>
                     <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -140,7 +140,28 @@
                     </select>
                 </div>
 
-                <div class="relative sm:col-span-2 {{ $typeId ? 'xl:col-span-1' : '' }}">
+                <div>
+                    <label for="filter-scope" class="sr-only">Ámbito</label>
+                    <select id="filter-scope" wire:model.live="filterScope" class="field w-full cursor-pointer text-sm">
+                        <option value="">Todos los ámbitos</option>
+                        @foreach (\App\Models\Publication::SCOPES as $scope)
+                            <option value="{{ $scope }}">{{ $scope }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-institution" class="sr-only">Institución</label>
+                    <select id="filter-institution" wire:model.live="filterInstitution" class="field w-full cursor-pointer text-sm"
+                        title="Filiación de alguno de los autores: su institución o, si no tiene, la de su grupo">
+                        <option value="">Todas las instituciones</option>
+                        @foreach ($this->institutions as $institution)
+                            <option value="{{ $institution->institution_id }}">{{ $institution->institution_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="relative sm:col-span-2">
                     <label for="filter-author" class="sr-only">Autor</label>
                     <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -174,13 +195,20 @@
                     @if ($filterAuthor)
                         <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Autor: "{{ $filterAuthor }}"</span>
                     @endif
+                    @if ($filterScope)
+                        <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Ámbito: {{ $filterScope }}</span>
+                    @endif
+                    @if ($filterInstitution)
+                        @php $institutionName = $this->institutions->firstWhere('institution_id', (int) $filterInstitution)?->institution_name ?? $filterInstitution; @endphp
+                        <span class="rounded-full border border-siproc-line bg-siproc-blush px-3 py-1">Institución: {{ $institutionName }}</span>
+                    @endif
                 </div>
             @endif
         </div>
 
         {{-- Tabla: columnas principales a la vista y el resto en "Detalles" --}}
         <div class="mt-6 table-wrap" wire:loading.delay.class="opacity-50"
-            wire:target="search,filterYear,filterTypology,filterType,filterGroup,filterAuthor,clearFilters,gotoPage,setPage,nextPage,previousPage,eliminar">
+            wire:target="search,filterYear,filterTypology,filterType,filterGroup,filterAuthor,filterScope,filterInstitution,clearFilters,gotoPage,setPage,nextPage,previousPage,eliminar">
             <table class="data-table">
                 <thead class="table-head">
                     <tr>

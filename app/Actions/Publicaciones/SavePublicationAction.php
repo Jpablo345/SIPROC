@@ -105,7 +105,7 @@ class SavePublicationAction
             [
                 'title' => ['required', 'string', 'max:255'],
                 'publication_year' => ['nullable', 'regex:/^\d{4}$/'],
-                'scope' => ['nullable', 'in:Nacional,Internacional'],
+                'scope' => ['nullable', Rule::in(Publication::SCOPES)],
                 'country_publication' => ['nullable', 'string', 'max:100'],
                 'url' => ['nullable', 'string', 'max:300', 'url:http,https'],
                 'type_id' => ['required', 'integer', 'exists:publication_type,type_id'],

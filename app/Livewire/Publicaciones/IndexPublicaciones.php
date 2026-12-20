@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Publicaciones;
 
+use App\Models\Institution;
 use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
@@ -38,6 +39,8 @@ class IndexPublicaciones extends Component
     public ?string $filterType = '';
     public ?string $filterGroup = '';
     public ?string $filterAuthor = '';
+    public ?string $filterScope = '';
+    public ?string $filterInstitution = '';
 
     // Estado del formulario
     public bool $showForm = false;
@@ -59,15 +62,12 @@ class IndexPublicaciones extends Component
         }
     }
 
-    // Actualizar página cuando cambia cualquier filtro
-    public function updatedSearch(): void
+    /** Cualquier cambio en la búsqueda o en un filtro vuelve a la primera página. */
+    public function updated(string $property): void
     {
-        $this->resetPage();
-    }
-
-    public function updatedFilterYear(): void
-    {
-        $this->resetPage();
+        if ($property === 'search' || str_starts_with($property, 'filter')) {
+            $this->resetPage();
+        }
     }
 
     public function updatedFilterTypology(): void
@@ -76,23 +76,6 @@ class IndexPublicaciones extends Component
         if (! $this->types->contains('type_id', (int) $this->filterType)) {
             $this->filterType = '';
         }
-
-        $this->resetPage();
-    }
-
-    public function updatedFilterType(): void
-    {
-        $this->resetPage();
-    }
-
-    public function updatedFilterGroup(): void
-    {
-        $this->resetPage();
-    }
-
-    public function updatedFilterAuthor(): void
-    {
-        $this->resetPage();
     }
 
     // Limpiar todos los filtros
@@ -104,6 +87,8 @@ class IndexPublicaciones extends Component
         $this->filterType = '';
         $this->filterGroup = '';
         $this->filterAuthor = '';
+        $this->filterScope = '';
+        $this->filterInstitution = '';
         $this->resetPage();
     }
 
@@ -114,7 +99,9 @@ class IndexPublicaciones extends Component
             !empty($this->filterTypology) ||
             !empty($this->filterType) ||
             !empty($this->filterGroup) ||
-            !empty($this->filterAuthor);
+            !empty($this->filterAuthor) ||
+            !empty($this->filterScope) ||
+            !empty($this->filterInstitution);
     }
 
     public function abrirFormulario(): void
@@ -165,6 +152,8 @@ class IndexPublicaciones extends Component
             'type' => (string) ($this->typeId ?? $this->filterType),
             'group' => $this->filterGroup,
             'author' => $this->filterAuthor,
+            'scope' => $this->filterScope,
+            'institution' => $this->filterInstitution,
         ]);
     }
 
@@ -250,6 +239,11 @@ class IndexPublicaciones extends Component
     public function getGroupsProperty()
     {
         return ResearchGroup::orderBy('group_name')->get();
+    }
+
+    public function getInstitutionsProperty(): Collection
+    {
+        return Institution::orderBy('institution_name')->get(['institution_id', 'institution_name']);
     }
 
     public function render()
