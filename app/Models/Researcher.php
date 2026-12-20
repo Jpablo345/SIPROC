@@ -77,6 +77,16 @@ class Researcher extends Model
         return ($this->institution ?? $this->researchGroup?->institution)?->institution_name;
     }
 
+    /** Con esa filiación: la institución propia o, si no tiene, la de su grupo. La misma regla de $affiliation. */
+    public function scopeAffiliatedWith(Builder $query, int $institutionId): Builder
+    {
+        return $query->where(fn (Builder $affiliation) => $affiliation
+            ->where('researcher.institution_id', $institutionId)
+            ->orWhere(fn (Builder $fromGroup) => $fromGroup
+                ->whereNull('researcher.institution_id')
+                ->whereHas('researchGroup', fn (Builder $group) => $group->where('institution_id', $institutionId))));
+    }
+
     /** Por nombre: cada palabra debe estar en algún nombre o apellido, en cualquier orden y sin importar las tildes. */
     public function scopeNamed(Builder $query, string $term): Builder
     {

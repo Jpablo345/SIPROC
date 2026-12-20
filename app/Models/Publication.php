@@ -15,6 +15,9 @@ class Publication extends Model
 {
     use HasFactory, HasCreator;
 
+    /** Valores de "Ámbito". La base los exige con el CHECK ck_scope. */
+    public const SCOPES = ['Nacional', 'Internacional'];
+
     protected $table = 'publication';
     protected $primaryKey = 'publication_id';
 

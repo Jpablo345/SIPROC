@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Exports\PublicationsExport;
 use App\Livewire\Publicaciones\IndexPublicaciones;
+use App\Models\Institution;
 use App\Models\Publication;
 use App\Models\PublicationType;
 use App\Models\ResearchGroup;
@@ -11,6 +13,7 @@ use App\Models\ResearcherPublication;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\TestCase;
 
 class PublicationFiltersTest extends TestCase
@@ -93,5 +96,95 @@ class PublicationFiltersTest extends TestCase
             ->assertSee($this->bookPublication->title)
             ->assertDontSee($this->articlePublication->title)
             ->assertSee('Grupo: ' . $this->groupB->group_name);
+    }
+
+    public function test_filter_by_scope(): void
+    {
+        $this->articlePublication->update(['scope' => 'Internacional']);
+        $this->bookPublication->update(['scope' => 'Nacional']);
+
+        Livewire::test(IndexPublicaciones::class)
+            ->assertSeeHtml('<option value="Internacional">')
+            ->set('filterScope', 'Internacional')
+            ->assertSee($this->articlePublication->title)
+            ->assertDontSee($this->bookPublication->title)
+            ->assertSee('Ámbito: Internacional');
+    }
+
+    public function test_filter_by_institution_uses_the_affiliation_of_each_author(): void
+    {
+        $ufpso = Institution::factory()->create(['institution_name' => 'UFPSO']);
+        $uis = Institution::factory()->create(['institution_name' => 'UIS']);
+        // Los dos grupos son de la UFPSO, pero el autor del libro tiene filiación propia en la UIS.
+        $this->groupA->update(['institution_id' => $ufpso->institution_id]);
+        $this->groupB->update(['institution_id' => $ufpso->institution_id]);
+        $this->bookPublication->researchers()->first()->update(['institution_id' => $uis->institution_id]);
+
+        Livewire::test(IndexPublicaciones::class)
+            ->set('filterInstitution', (string) $ufpso->institution_id)
+            ->assertSee($this->articlePublication->title)
+            ->assertDontSee($this->bookPublication->title)
+            ->assertSee('Institución: UFPSO')
+            ->set('filterInstitution', (string) $uis->institution_id)
+            ->assertSee($this->bookPublication->title)
+            ->assertDontSee($this->articlePublication->title);
+    }
+
+    public function test_a_publication_counts_for_the_institution_of_any_of_its_authors(): void
+    {
+        $uis = Institution::factory()->create(['institution_name' => 'UIS']);
+        $guest = Researcher::factory()->create(['institution_id' => $uis->institution_id]);
+        ResearcherPublication::factory()->create([
+            'publication_id' => $this->articlePublication->publication_id,
+            'researcher_id' => $guest->researcher_id,
+            'author_order' => 2,
+        ]);
+
+        Livewire::test(IndexPublicaciones::class)
+            ->set('filterInstitution', (string) $uis->institution_id)
+            ->assertSee($this->articlePublication->title)
+            ->assertDontSee($this->bookPublication->title);
+    }
+
+    public function test_clearing_filters_removes_scope_and_institution(): void
+    {
+        Livewire::test(IndexPublicaciones::class)
+            ->set('filterScope', 'Nacional')
+            ->set('filterInstitution', '999')
+            ->call('clearFilters')
+            ->assertSet('filterScope', '')
+            ->assertSet('filterInstitution', '')
+            ->assertSee($this->articlePublication->title)
+            ->assertSee($this->bookPublication->title);
+    }
+
+    public function test_excel_exports_only_what_the_new_filters_leave(): void
+    {
+        Excel::fake();
+        $this->articlePublication->update(['scope' => 'Internacional']);
+        $this->bookPublication->update(['scope' => 'Nacional']);
+
+        Livewire::test(IndexPublicaciones::class)
+            ->set('filterScope', 'Internacional')
+            ->call('exportExcel');
+
+        Excel::assertDownloaded('publicaciones_filtradas.xlsx', function (PublicationsExport $export): bool {
+            $rows = json_encode(collect($export->sheets())->map->array()->all(), JSON_UNESCAPED_UNICODE);
+
+            return str_contains($rows, $this->articlePublication->title) && ! str_contains($rows, $this->bookPublication->title);
+        });
+    }
+
+    public function test_changing_any_filter_goes_back_to_the_first_page(): void
+    {
+        Publication::factory()->count(12)->create(['scope' => 'Nacional']);
+
+        foreach (['search' => 'a', 'filterScope' => 'Nacional', 'filterInstitution' => '1', 'filterYear' => '2020'] as $filter => $value) {
+            Livewire::test(IndexPublicaciones::class)
+                ->call('gotoPage', 2)
+                ->assertSet('paginators.page', 2)
+                ->set($filter, $value)
+                ->assertSet('paginators.page', 1);
+        }
     }
 }

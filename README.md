@@ -127,6 +127,8 @@ Una publicación se registra desde tres formularios: Registro general, Artículo
 - El artículo exige la revista y el libro exige el ISBN y el tipo de libro. Los autores y el DOI pueden quedar pendientes.
 - Si una publicación cambia de tipo, los datos que el tipo nuevo no usa se borran. Antes de guardar, un aviso dice cuáles son y hay que aceptarlo.
 
+La lista de publicaciones se filtra por tipología, tipo, año, grupo, ámbito (Nacional o Internacional), institución y autor, además del buscador. El filtro de institución deja las publicaciones con al menos un autor de esa filiación: su institución propia o, si no tiene, la de su grupo (`Researcher::scopeAffiliatedWith`, la misma regla de `Researcher::$affiliation`). La institución que otorga el título de un trabajo dirigido no cuenta. Los filtros están en `App\Queries\Publicaciones\PublicationIndexQuery`, y el Excel y el PDF exportan lo que dejan.
+
 ## Investigadores
 
 No se puede eliminar a una persona que aparece en publicaciones o eventos; el aviso dice en cuántos. Si quedó registrada dos veces, primero se cambia por el registro correcto en cada publicación y evento, y después se elimina el repetido. La regla está en la pantalla de Investigadores. En PostgreSQL las llaves borran en cascada, así que un `DELETE` directo sobre `researcher` sí quita a la persona de todos sus registros.
